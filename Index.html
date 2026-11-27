@@ -1,0 +1,4272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070913" />
+  <title>Arcane Serpent 3D — Mobile &amp; Touch Edition</title>
+
+  <!-- Google Fonts: Cinzel for dark-fantasy cinematic headings & Inter for crisp UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 via cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --gold-light: #f8de93;
+      --gold-mid: #d9a441;
+      --gold-dark: #8c621d;
+      --obsidian: #070913;
+      --glass-border: rgba(217, 164, 65, 0.28);
+      --arcane-cyan: #38e8ff;
+      --arcane-emerald: #22d38a;
+      --arcane-violet: #b66bff;
+      --phoenix-ruby: #ff5e3a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: var(--obsidian);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f3efe6;
+      touch-action: none;
+      position: fixed;
+      inset: 0;
+    }
+
+    .font-arcane {
+      font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+    }
+
+    /* Fullscreen WebGL Canvas Container */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* 2D Arcane Swipe Trail Overlay Canvas */
+    #swipe-trail-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    /* Atmospheric Vignette & Chrono Buff Tint */
+    #vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 46%, rgba(4, 6, 14, 0.72) 100%);
+      transition: box-shadow 0.45s ease, background 0.45s ease;
+    }
+
+    #vignette-overlay.chrono-active {
+      background: radial-gradient(circle at center, rgba(130, 60, 230, 0.05) 38%, rgba(76, 29, 149, 0.48) 100%);
+      box-shadow: inset 0 0 90px rgba(182, 107, 255, 0.38);
+    }
+
+    /* Safe-Area HUD & Dock Utilities */
+    #hud-bar {
+      padding-top: max(0.55rem, var(--safe-top));
+      padding-left: max(0.65rem, var(--safe-left));
+      padding-right: max(0.65rem, var(--safe-right));
+    }
+
+    .touch-deck-dock {
+      position: fixed;
+      bottom: max(0.85rem, var(--safe-bottom));
+      z-index: 22;
+      touch-action: none;
+      transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), right 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .touch-deck-dock.dock-right {
+      right: max(0.85rem, var(--safe-right));
+      left: auto;
+    }
+
+    .touch-deck-dock.dock-left {
+      left: max(0.85rem, var(--safe-left));
+      right: auto;
+    }
+
+    /* Dark-Fantasy Glassmorphism Panels */
+    .arcane-glass {
+      background: linear-gradient(155deg, rgba(18, 24, 44, 0.84) 0%, rgba(9, 12, 24, 0.92) 100%);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(248, 222, 147, 0.14);
+    }
+
+    .arcane-pill {
+      background: linear-gradient(180deg, rgba(16, 22, 40, 0.80) 0%, rgba(9, 12, 24, 0.88) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(217, 164, 65, 0.26);
+      box-shadow:
+        0 6px 20px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 232, 175, 0.12);
+    }
+
+    /* Gold Shimmer Title Text */
+    .gold-text {
+      background: linear-gradient(180deg, #fff5d6 0%, #f0c363 48%, #b87e24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 14px rgba(230, 174, 66, 0.35));
+    }
+
+    /* Arcane Primary Button */
+    .btn-arcane-primary {
+      background: linear-gradient(180deg, #eab955 0%, #c98a27 52%, #9a6315 100%);
+      color: #120c04;
+      border: 1px solid rgba(255, 236, 179, 0.72);
+      box-shadow:
+        0 6px 24px rgba(217, 152, 42, 0.42),
+        inset 0 1px 1px rgba(255, 250, 225, 0.7);
+      transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-arcane-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      box-shadow:
+        0 10px 28px rgba(235, 175, 60, 0.55),
+        inset 0 1px 2px rgba(255, 252, 235, 0.85);
+    }
+
+    .btn-arcane-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* Arcane Secondary / HUD Icon Button (thumb-friendly >= 40px) */
+    .btn-arcane-ghost {
+      background: rgba(18, 25, 46, 0.78);
+      border: 1px solid rgba(217, 164, 65, 0.30);
+      color: #efe2c6;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+      transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn-arcane-ghost:hover {
+      background: rgba(34, 45, 76, 0.9);
+      border-color: rgba(248, 222, 147, 0.62);
+      color: #fff6df;
+    }
+
+    .btn-arcane-ghost:active {
+      transform: scale(0.93);
+    }
+
+    .hud-icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+    }
+
+    /* Segmented Option Buttons */
+    .option-chip {
+      background: rgba(12, 17, 32, 0.74);
+      border: 1px solid rgba(217, 164, 65, 0.22);
+      color: #b7bfd6;
+      transition: all 0.16s ease;
+    }
+
+    .option-chip:hover {
+      border-color: rgba(240, 195, 99, 0.48);
+      color: #f3ead8;
+    }
+
+    .option-chip.active {
+      background: linear-gradient(180deg, rgba(217, 164, 65, 0.28) 0%, rgba(140, 98, 29, 0.22) 100%);
+      border-color: #f0c363;
+      color: #fff3d1;
+      box-shadow: 0 0 16px rgba(217, 164, 65, 0.25), inset 0 1px 0 rgba(255, 238, 190, 0.25);
+    }
+
+    .option-chip.portal-active {
+      background: linear-gradient(180deg, rgba(56, 232, 255, 0.24) 0%, rgba(124, 58, 237, 0.24) 100%);
+      border-color: #5cecff;
+      color: #e0fbff;
+      box-shadow: 0 0 16px rgba(56, 232, 255, 0.28);
+    }
+
+    .option-chip.ricochet-active {
+      background: linear-gradient(180deg, rgba(34, 211, 138, 0.28) 0%, rgba(16, 128, 88, 0.24) 100%);
+      border-color: #4af2a1;
+      color: #dcfff0;
+      box-shadow: 0 0 16px rgba(34, 211, 138, 0.30);
+    }
+
+    .option-chip.labyrinth-active {
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.28) 0%, rgba(136, 19, 55, 0.24) 100%);
+      border-color: #fb7185;
+      color: #ffe4e8;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.30);
+    }
+
+    /* Fullscreen / Immersive Mobile Mode Enhancements */
+    .btn-arcane-ghost.fs-active {
+      border-color: rgba(56, 232, 255, 0.72);
+      background: rgba(18, 42, 62, 0.88);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.30);
+    }
+
+    body.immersive-fullscreen #bottom-hints {
+      display: none !important;
+    }
+
+    /* Floating Score Popups (3D -> 2D projected) */
+    .score-popup {
+      position: fixed;
+      transform: translate(-50%, -50%);
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 18px currentColor;
+      animation: floatUpFade 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUpFade {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -25%) scale(0.72);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -55%) scale(1.1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -175%) scale(0.95);
+      }
+    }
+
+    /* Toast Banner */
+    #toast-banner {
+      top: calc(max(0.55rem, var(--safe-top)) + 3.4rem);
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    /* Pulse Animation for Active Relic Dot */
+    .pulse-rune {
+      animation: runePulse 1.3s ease-in-out infinite;
+    }
+
+    @keyframes runePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.55; }
+    }
+
+    /* Modal Overlays & Mobile Safe Scrolling */
+    .overlay-panel {
+      padding:
+        max(0.85rem, var(--safe-top))
+        max(0.85rem, var(--safe-right))
+        max(0.85rem, var(--safe-bottom))
+        max(0.85rem, var(--safe-left));
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    .overlay-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none !important;
+    }
+
+    .modal-scroll-safe {
+      max-height: calc(100dvh - max(1.7rem, var(--safe-top) + var(--safe-bottom)));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+
+    /* Mode A: Arcane D-Pad (Large 62px Stone-and-Gold Buttons with Slide-Across) */
+    .dpad-shell {
+      padding: 10px;
+      border-radius: 28px;
+      background: radial-gradient(circle at center, rgba(18, 25, 45, 0.72) 0%, rgba(8, 11, 22, 0.86) 100%);
+      border: 1px solid rgba(217, 164, 65, 0.32);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(248, 222, 147, 0.14);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .dpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 60px);
+      grid-template-rows: repeat(3, 60px);
+      gap: 6px;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .dpad-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f8de93;
+      background: linear-gradient(180deg, rgba(28, 38, 66, 0.88) 0%, rgba(12, 17, 32, 0.94) 100%);
+      border: 1px solid rgba(217, 164, 65, 0.38);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 196, 0.16);
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+      cursor: pointer;
+    }
+
+    .dpad-btn.pressed {
+      transform: scale(0.92);
+      color: #ffffff;
+      background: linear-gradient(180deg, rgba(34, 211, 138, 0.48) 0%, rgba(14, 96, 72, 0.78) 100%);
+      border-color: #6effc8;
+      box-shadow: 0 0 18px rgba(34, 211, 138, 0.58), inset 0 0 10px rgba(255, 255, 255, 0.25);
+    }
+
+    .dpad-hub {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 15, 28, 0.88);
+      border: 1px solid rgba(217, 164, 65, 0.28);
+    }
+
+    /* Mode B: Virtual Arcane Joystick */
+    .joystick-base {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at center, rgba(16, 26, 46, 0.62) 0%, rgba(8, 12, 24, 0.86) 100%);
+      border: 1.5px solid rgba(217, 164, 65, 0.38);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56), inset 0 0 24px rgba(56, 232, 255, 0.08);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .joystick-ring-inner {
+      position: absolute;
+      inset: 20px;
+      border-radius: 9999px;
+      border: 1px dashed rgba(248, 222, 147, 0.24);
+      pointer-events: none;
+    }
+
+    .joy-rune {
+      position: absolute;
+      color: rgba(248, 222, 147, 0.38);
+      transition: color 0.1s ease, transform 0.1s ease, filter 0.1s ease;
+      pointer-events: none;
+    }
+
+    .joy-rune-up    { top: 10px; left: 50%; transform: translateX(-50%); }
+    .joy-rune-down  { bottom: 10px; left: 50%; transform: translateX(-50%); }
+    .joy-rune-left  { left: 10px; top: 50%; transform: translateY(-50%); }
+    .joy-rune-right { right: 10px; top: 50%; transform: translateY(-50%); }
+
+    .joy-rune.active {
+      color: #6effc8;
+      filter: drop-shadow(0 0 8px rgba(34, 211, 138, 0.9));
+    }
+
+    .joystick-nub {
+      width: 58px;
+      height: 58px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 35% 30%, rgba(58, 228, 162, 0.85) 0%, rgba(16, 114, 82, 0.92) 65%, rgba(8, 52, 40, 0.96) 100%);
+      border: 2px solid rgba(248, 222, 147, 0.78);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 16px rgba(34, 211, 138, 0.32);
+      transition: transform 0.06s linear, box-shadow 0.12s ease;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .joystick-nub.engaged {
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6), 0 0 24px rgba(56, 232, 255, 0.58);
+      border-color: #ffffff;
+    }
+
+    @media (max-width: 390px) {
+      .dpad-grid {
+        grid-template-columns: repeat(3, 54px);
+        grid-template-rows: repeat(3, 54px);
+        gap: 5px;
+      }
+      .dpad-btn {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+      }
+      .joystick-base {
+        width: 142px;
+        height: 142px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 2D Arcane Swipe Trail Canvas -->
+  <canvas id="swipe-trail-canvas"></canvas>
+
+  <!-- Atmospheric Vignette & Chrono Slow-Mo Tint -->
+  <div id="vignette-overlay"></div>
+
+  <!-- Projected Floating Score Popups Layer -->
+  <div id="floating-popups" class="fixed inset-0 z-20 pointer-events-none overflow-hidden"></div>
+
+  <!-- ==================== TOP HUD BAR ==================== -->
+  <header id="hud-bar" class="fixed top-0 left-0 right-0 z-25 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="max-w-5xl mx-auto flex flex-col gap-2">
+
+      <!-- Row 1: Score Stats + Quick Action Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+
+        <!-- Left: Score, Best & Length Pill -->
+        <div class="arcane-pill rounded-2xl px-3 py-1.5 flex items-center gap-3 sm:gap-4 pointer-events-auto">
+          <div class="flex flex-col leading-tight">
+            <span class="text-[9px] uppercase tracking-[0.16em] text-amber-300/75 font-semibold">Score</span>
+            <span id="hud-score" class="font-arcane text-base sm:text-lg font-bold text-amber-100">0</span>
+          </div>
+          <div class="h-6 w-px bg-amber-400/20"></div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-[9px] uppercase tracking-[0.16em] text-cyan-300/75 font-semibold">Best</span>
+            <span id="hud-best" class="font-arcane text-base sm:text-lg font-bold text-cyan-200">0</span>
+          </div>
+          <div class="h-6 w-px bg-amber-400/20"></div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-[9px] uppercase tracking-[0.16em] text-emerald-300/75 font-semibold">Len</span>
+            <span id="hud-length" class="font-arcane text-base sm:text-lg font-bold text-emerald-300">4</span>
+          </div>
+        </div>
+
+        <!-- Right: Camera, Touch Mode, Handedness, Haptics, Audio, Fullscreen, Pause -->
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <!-- Camera View Cycle -->
+          <button id="btn-camera" type="button" title="Cycle Camera View (C)" aria-label="Cycle Camera View"
+            class="btn-arcane-ghost hud-icon-btn gap-1.5 text-xs font-medium">
+            <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span id="camera-label" class="hidden md:inline text-amber-100">Isometric</span>
+          </button>
+
+          <!-- Touch Control Mode Cycle -->
+          <button id="btn-touch-mode" type="button" title="Switch Touch Controls (T)" aria-label="Switch Touch Control Mode"
+            class="btn-arcane-ghost hud-icon-btn gap-1.5 text-xs font-medium">
+            <svg id="icon-mode-dpad" class="w-4 h-4 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"></path>
+            </svg>
+            <svg id="icon-mode-joy" class="w-4 h-4 text-emerald-300 shrink-0 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="icon-mode-swipe" class="w-4 h-4 text-cyan-300 shrink-0 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 17c4-6 10-8 16-10"></path>
+              <polyline points="14 5 20 7 18 13"></polyline>
+            </svg>
+            <span id="touch-mode-label" class="hidden sm:inline text-emerald-100">D-Pad</span>
+          </button>
+
+          <!-- Left / Right Handedness Dock Swap -->
+          <button id="btn-hand-swap" type="button" title="Swap Left / Right Dock" aria-label="Swap Left or Right Handed Controls"
+            class="btn-arcane-ghost hud-icon-btn text-xs font-bold text-amber-200">
+            <span id="hand-label">R</span>
+          </button>
+
+          <!-- Haptics Toggle -->
+          <button id="btn-haptics" type="button" title="Toggle Haptic Vibration" aria-label="Toggle Haptic Feedback"
+            class="btn-arcane-ghost hud-icon-btn">
+            <svg id="icon-haptics-on" class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="7" y="4" width="10" height="16" rx="2"></rect>
+              <path d="M3 8v8"></path>
+              <path d="M21 8v8"></path>
+            </svg>
+            <svg id="icon-haptics-off" class="w-4 h-4 text-slate-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="7" y="4" width="10" height="16" rx="2"></rect>
+              <line x1="2" y1="2" x2="22" y2="22"></line>
+            </svg>
+          </button>
+
+          <!-- Sound Toggle -->
+          <button id="btn-sound" type="button" title="Toggle Arcane Audio (M)" aria-label="Toggle Sound"
+            class="btn-arcane-ghost hud-icon-btn">
+            <svg id="icon-sound-on" class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="icon-sound-off" class="w-4 h-4 text-slate-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <!-- Fullscreen Toggle (Mobile & Desktop) -->
+          <button id="btn-fullscreen" type="button" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen Mode"
+            class="btn-arcane-ghost hud-icon-btn">
+            <svg id="icon-fs-enter" class="w-4 h-4 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="icon-fs-exit" class="w-4 h-4 text-cyan-200 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+
+          <!-- Pause / Resume -->
+          <button id="btn-pause" type="button" title="Pause / Resume (Space)" aria-label="Pause Game"
+            class="btn-arcane-ghost hud-icon-btn">
+            <svg id="icon-pause" class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+            <svg id="icon-play" class="w-4 h-4 text-amber-300 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6,4 20,12 6,20"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Active Buff / Relic Countdown Pills -->
+      <div id="hud-center-status" class="w-full flex justify-center gap-2 pointer-events-none">
+        <!-- Chrono Buff Bar -->
+        <div id="chrono-buff-pill" class="hidden arcane-pill rounded-xl px-3 py-1.5 border-purple-400/50 flex items-center gap-2 shadow-[0_0_20px_rgba(182,107,255,0.32)]">
+          <span class="inline-flex h-2 w-2 rounded-full bg-purple-400 animate-ping"></span>
+          <div class="flex flex-col min-w-[106px]">
+            <div class="flex justify-between items-center text-[10px] uppercase tracking-wider font-semibold text-purple-200">
+              <span>Chrono Slow</span>
+              <span id="chrono-time-text">6.0s</span>
+            </div>
+            <div class="w-full h-1.5 bg-purple-950/90 rounded-full overflow-hidden mt-0.5">
+              <div id="chrono-bar-fill" class="h-full bg-gradient-to-r from-violet-400 to-cyan-300 rounded-full transition-all duration-75" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Relic Spawn Alert Pill -->
+        <div id="relic-alert-pill" class="hidden arcane-pill rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span id="relic-dot" class="inline-flex h-2 w-2 rounded-full bg-orange-400 pulse-rune"></span>
+          <div class="flex flex-col min-w-[112px]">
+            <div class="flex justify-between items-center text-[10px] uppercase tracking-wider font-semibold">
+              <span id="relic-name-text" class="text-orange-200">Phoenix Ember</span>
+              <span id="relic-timer-text" class="text-amber-100/90">9s</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-900/90 rounded-full overflow-hidden mt-0.5">
+              <div id="relic-bar-fill" class="h-full bg-gradient-to-r from-orange-500 to-amber-300 rounded-full transition-all duration-75" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Subtle Toast Notification -->
+  <div id="toast-banner" class="fixed left-1/2 -translate-x-1/2 z-35 pointer-events-none opacity-0 translate-y-[-6px]">
+    <div class="arcane-pill rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium text-amber-100 tracking-wide flex items-center gap-2 whitespace-nowrap">
+      <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+      <span id="toast-text">Wizard Isometric</span>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM CONTEXTUAL HINT BAR ==================== -->
+  <div id="bottom-hints" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-15 pointer-events-none hidden items-center gap-2.5 px-3.5 py-1.5 rounded-full arcane-pill text-[11px] text-slate-300/90 opacity-0 transition-opacity duration-300 whitespace-nowrap"
+       style="bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));">
+    <span id="bottom-hint-text"></span>
+  </div>
+
+  <!-- ==================== TOUCH CONTROL DECK (D-PAD & VIRTUAL JOYSTICK) ==================== -->
+  <div id="touch-deck" class="touch-deck-dock dock-right hidden pointer-events-auto">
+
+    <!-- Mode A: Arcane D-Pad (Slide-Across Supported) -->
+    <div id="dpad-container" class="dpad-shell hidden">
+      <div class="dpad-grid" id="dpad-pad">
+        <div></div>
+        <button type="button" class="dpad-btn" data-dir="UP" aria-label="Move Up">
+          <svg class="w-7 h-7 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+        </button>
+        <div></div>
+
+        <button type="button" class="dpad-btn" data-dir="LEFT" aria-label="Move Left">
+          <svg class="w-7 h-7 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="dpad-hub">
+          <div class="w-2.5 h-2.5 rounded-full bg-emerald-300/80 shadow-[0_0_8px_#22d38a]"></div>
+        </div>
+        <button type="button" class="dpad-btn" data-dir="RIGHT" aria-label="Move Right">
+          <svg class="w-7 h-7 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+
+        <div></div>
+        <button type="button" class="dpad-btn" data-dir="DOWN" aria-label="Move Down">
+          <svg class="w-7 h-7 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div></div>
+      </div>
+    </div>
+
+    <!-- Mode B: Virtual Arcane Joystick -->
+    <div id="joystick-container" class="joystick-base hidden" aria-label="Virtual Arcane Joystick">
+      <div class="joystick-ring-inner"></div>
+      <div class="joy-rune joy-rune-up" data-joy-rune="UP">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="18 15 12 9 6 15"></polyline></svg>
+      </div>
+      <div class="joy-rune joy-rune-down" data-joy-rune="DOWN">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </div>
+      <div class="joy-rune joy-rune-left" data-joy-rune="LEFT">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </div>
+      <div class="joy-rune joy-rune-right" data-joy-rune="RIGHT">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </div>
+      <div id="joystick-nub" class="joystick-nub">
+        <div class="w-3 h-3 rounded-full bg-amber-200/90 shadow-[0_0_10px_#fff5d6]"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== TITLE OVERLAY (Compact & Phone-Safe) ==================== -->
+  <section id="title-overlay" class="overlay-panel fixed inset-0 z-30 flex items-center justify-center">
+    <div class="arcane-glass modal-scroll-safe rounded-3xl w-full max-w-md sm:max-w-lg p-5 sm:p-7 text-center relative">
+      <div class="absolute top-0 left-1/2 -translate-x-1/2 w-2/3 h-px bg-gradient-to-r from-transparent via-amber-300/80 to-transparent"></div>
+
+      <!-- Quick Fullscreen Button for Mobile Users -->
+      <button id="btn-title-fullscreen" type="button" title="Toggle Fullscreen Mode (F)" aria-label="Toggle Fullscreen Mode"
+        class="btn-arcane-ghost absolute top-3.5 right-3.5 rounded-xl px-2.5 py-2 flex items-center gap-1.5 text-[11px] font-semibold">
+        <svg id="title-fs-enter" class="w-4 h-4 text-cyan-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <svg id="title-fs-exit" class="w-4 h-4 text-cyan-200 shrink-0 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="4 14 10 14 10 20"></polyline>
+          <polyline points="20 10 14 10 14 4"></polyline>
+          <line x1="14" y1="10" x2="21" y2="3"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span id="title-fs-label" class="hidden sm:inline text-cyan-100">Fullscreen</span>
+      </button>
+
+      <!-- Arcane Crest Emblem -->
+      <div class="mx-auto w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-b from-amber-400/20 to-emerald-500/10 border border-amber-300/40 flex items-center justify-center mb-2.5 shadow-[0_0_24px_rgba(234,185,85,0.22)]">
+        <svg class="w-7 h-7 sm:w-8 sm:h-8 text-amber-300" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M32 6 L40 18 L54 14 L46 28 C48 39 40 50 32 56 C24 50 16 39 18 28 L10 14 L24 18 Z" fill="rgba(34,211,138,0.18)" />
+          <circle cx="26" cy="29" r="2.5" fill="#7df9ff" stroke="none" />
+          <circle cx="38" cy="29" r="2.5" fill="#7df9ff" stroke="none" />
+          <path d="M32 36 L32 45 M28 48 L32 45 L36 48" stroke="#f8de93" />
+        </svg>
+      </div>
+
+      <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-amber-300/80 font-semibold">Enchanted Sanctum • Touch &amp; 3D</p>
+      <h1 class="font-arcane text-2xl sm:text-4xl font-extrabold gold-text tracking-wide leading-tight mt-0.5">
+        ARCANE SERPENT 3D
+      </h1>
+      <p class="text-xs text-slate-300/85 mt-1.5 max-w-sm mx-auto leading-relaxed">
+        Command the emerald serpent across the rune-carved obsidian chessboard. Collect Mana Orbs, Phoenix Embers &amp; Chrono Crystals.
+      </p>
+
+      <!-- Difficulty Selector -->
+      <div class="mt-4 text-left">
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-[10px] uppercase tracking-[0.18em] text-amber-200/80 font-semibold">Difficulty</label>
+          <span id="difficulty-desc" class="text-[11px] text-slate-400">Balanced pace &amp; classic control</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 sm:gap-2" id="difficulty-selector">
+          <button type="button" data-difficulty="apprentice" class="option-chip rounded-xl py-2 px-1.5 text-center">
+            <div class="font-arcane text-xs sm:text-sm font-bold">Apprentice</div>
+            <div class="text-[10px] opacity-75">Relaxed</div>
+          </button>
+          <button type="button" data-difficulty="sorcerer" class="option-chip active rounded-xl py-2 px-1.5 text-center">
+            <div class="font-arcane text-xs sm:text-sm font-bold">Sorcerer</div>
+            <div class="text-[10px] opacity-75">Balanced</div>
+          </button>
+          <button type="button" data-difficulty="archmage" class="option-chip rounded-xl py-2 px-1.5 text-center">
+            <div class="font-arcane text-xs sm:text-sm font-bold">Archmage</div>
+            <div class="text-[10px] opacity-75">Blistering</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Arena Perimeter Selector (4 Enchanted Modes) -->
+      <div class="mt-3 text-left">
+        <div class="flex items-center justify-between mb-1.5 gap-2">
+          <label class="text-[10px] uppercase tracking-[0.18em] text-amber-200/80 font-semibold shrink-0">Arena Perimeter</label>
+          <span id="wall-desc" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Solid stone border walls</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 sm:gap-2" id="wall-selector">
+          <button type="button" data-wall="classic" class="option-chip active rounded-xl py-2 px-2.5 flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span class="text-xs font-semibold">Classic Walls</span>
+          </button>
+          <button type="button" data-wall="portal" class="option-chip rounded-xl py-2 px-2.5 flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+            <span class="text-xs font-semibold">Arcane Portals</span>
+          </button>
+          <button type="button" data-wall="ricochet" class="option-chip rounded-xl py-2 px-2.5 flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span class="text-xs font-semibold">Runic Ricochet</span>
+          </button>
+          <button type="button" data-wall="labyrinth" class="option-chip rounded-xl py-2 px-2.5 flex items-center justify-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+            <span class="text-xs font-semibold">Cursed Obelisks</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Touch Control Mode Selector -->
+      <div class="mt-3 text-left">
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-[10px] uppercase tracking-[0.18em] text-amber-200/80 font-semibold">Touch Controls</label>
+          <span class="text-[10px] text-cyan-300/80">2-Finger Orbit &amp; Pinch</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 sm:gap-2" id="title-touch-selector">
+          <button type="button" data-touch="dpad" class="option-chip active rounded-xl py-2 px-1.5 text-center">
+            <div class="text-xs font-bold">Arcane D-Pad</div>
+            <div class="text-[10px] opacity-75">Slide-Across</div>
+          </button>
+          <button type="button" data-touch="joystick" class="option-chip rounded-xl py-2 px-1.5 text-center">
+            <div class="text-xs font-bold">Joystick</div>
+            <div class="text-[10px] opacity-75">Thumbstick</div>
+          </button>
+          <button type="button" data-touch="swipe" class="option-chip rounded-xl py-2 px-1.5 text-center">
+            <div class="text-xs font-bold">Swipe Pad</div>
+            <div class="text-[10px] opacity-75">Continuous</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Relics Legend -->
+      <div class="mt-3.5 grid grid-cols-3 gap-1.5 text-[10px] sm:text-[11px] bg-slate-950/55 border border-amber-400/15 rounded-2xl p-2">
+        <div class="flex flex-col items-center">
+          <span class="w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_8px_#38e8ff] mb-0.5"></span>
+          <span class="text-amber-100 font-semibold">Mana Orb</span>
+          <span class="text-slate-400">+10 pts</span>
+        </div>
+        <div class="flex flex-col items-center border-x border-amber-400/15 px-1">
+          <span class="w-2 h-2 rounded-full bg-orange-400 shadow-[0_0_8px_#ff5e3a] mb-0.5"></span>
+          <span class="text-orange-200 font-semibold">Phoenix</span>
+          <span class="text-slate-400">+30 bonus</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <span class="w-2 h-2 rounded-full bg-purple-400 shadow-[0_0_8px_#b66bff] mb-0.5"></span>
+          <span class="text-purple-200 font-semibold">Chrono</span>
+          <span class="text-slate-400">6s Slow</span>
+        </div>
+      </div>
+
+      <!-- Start Button -->
+      <button id="btn-start-game" type="button"
+        class="btn-arcane-primary w-full mt-4 py-3 sm:py-3.5 rounded-2xl font-arcane text-base sm:text-lg font-extrabold tracking-wider uppercase cursor-pointer">
+        Summon Serpent
+      </button>
+
+      <!-- High Score & Device-Tailored Hint Footer -->
+      <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+        <span>Best: <strong id="title-best-score" class="text-amber-300 font-arcane text-sm">0</strong></span>
+        <span>•</span>
+        <span id="title-control-hint">Touch Controls + Swipe Ready</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PAUSE OVERLAY ==================== -->
+  <section id="pause-overlay" class="overlay-panel overlay-hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/45">
+    <div class="arcane-glass modal-scroll-safe rounded-3xl w-full max-w-sm p-5 sm:p-7 text-center">
+      <p class="text-[10px] uppercase tracking-[0.26em] text-cyan-300/80 font-semibold">Spell Suspended</p>
+      <h2 class="font-arcane text-2xl sm:text-3xl font-bold gold-text mt-1">PAUSED</h2>
+      <p class="text-xs text-slate-300/80 mt-1.5">Time stands still within the Sanctum.</p>
+
+      <div class="mt-5 flex flex-col gap-2.5">
+        <button id="btn-resume" type="button" class="btn-arcane-primary w-full py-3 rounded-2xl font-arcane text-sm font-extrabold tracking-wider uppercase">
+          Resume Ritual
+        </button>
+        <button id="btn-pause-restart" type="button" class="btn-arcane-ghost w-full py-2.5 rounded-2xl text-sm font-semibold">
+          Cast Again
+        </button>
+        <button id="btn-pause-menu" type="button" class="btn-arcane-ghost w-full py-2.5 rounded-2xl text-sm font-medium text-slate-300">
+          Return to Sanctum
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== GAME OVER OVERLAY ==================== -->
+  <section id="gameover-overlay" class="overlay-panel overlay-hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/52">
+    <div class="arcane-glass modal-scroll-safe rounded-3xl w-full max-w-md p-5 sm:p-7 text-center relative">
+      <div class="absolute top-0 left-1/2 -translate-x-1/2 w-2/3 h-px bg-gradient-to-r from-transparent via-amber-400/75 to-transparent"></div>
+
+      <div id="new-best-badge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-bold uppercase tracking-widest mb-2">
+        <span>★</span> New Sanctum Record <span>★</span>
+      </div>
+
+      <h2 id="gameover-title" class="font-arcane text-2xl sm:text-4xl font-extrabold gold-text">SPELL BROKEN</h2>
+      <p id="gameover-reason" class="text-xs sm:text-sm text-slate-300/85 mt-1">The serpent collided with the obsidian stone wall.</p>
+
+      <!-- Stats Grid -->
+      <div class="mt-4 grid grid-cols-3 gap-2">
+        <div class="bg-slate-950/60 border border-amber-400/20 rounded-2xl p-2.5 sm:p-3">
+          <div class="text-[10px] uppercase tracking-wider text-amber-200/70 font-semibold">Score</div>
+          <div id="go-score" class="font-arcane text-xl sm:text-2xl font-bold text-amber-100 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-950/60 border border-cyan-400/20 rounded-2xl p-2.5 sm:p-3">
+          <div class="text-[10px] uppercase tracking-wider text-cyan-200/70 font-semibold">Best</div>
+          <div id="go-best" class="font-arcane text-xl sm:text-2xl font-bold text-cyan-200 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-950/60 border border-emerald-400/20 rounded-2xl p-2.5 sm:p-3">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-200/70 font-semibold">Orbs</div>
+          <div id="go-orbs" class="font-arcane text-xl sm:text-2xl font-bold text-emerald-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-cast-again" type="button" class="btn-arcane-primary flex-1 py-3 sm:py-3.5 rounded-2xl font-arcane text-sm sm:text-base font-extrabold tracking-wider uppercase">
+          Cast Again
+        </button>
+        <button id="btn-go-menu" type="button" class="btn-arcane-ghost sm:w-36 py-2.5 sm:py-3 rounded-2xl text-sm font-semibold">
+          Sanctum
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== GAME SCRIPT ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. CONFIGURATION, DEVICE DETECTION & CONSTANTS
+       * ===================================================================== */
+      const GRID_SIZE = 18;
+      const HALF_BOARD = (GRID_SIZE - 1) / 2; // 8.5 for centered 18x18 grid
+      const STORAGE_KEY_BEST = 'arcane_serpent_3d_best_v1';
+      const STORAGE_KEY_PREFS = 'arcane_serpent_3d_prefs_v2';
+
+      const IS_TOUCH_DEVICE =
+        ('ontouchstart' in window) ||
+        (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) ||
+        window.matchMedia('(pointer: coarse)').matches;
+
+      const IS_COMPACT_MOBILE = IS_TOUCH_DEVICE || Math.min(window.innerWidth, window.innerHeight) < 768;
+
+      const DIFFICULTIES = {
+        apprentice: {
+          label: 'Apprentice',
+          desc: 'Relaxed pace for arcane mastery',
+          baseInterval: 0.168,
+          minInterval: 0.112,
+          rampPerOrb: 0.0018
+        },
+        sorcerer: {
+          label: 'Sorcerer',
+          desc: 'Balanced pace & classic control',
+          baseInterval: 0.126,
+          minInterval: 0.080,
+          rampPerOrb: 0.0017
+        },
+        archmage: {
+          label: 'Archmage',
+          desc: 'Blistering speed for grand wizards',
+          baseInterval: 0.092,
+          minInterval: 0.056,
+          rampPerOrb: 0.0015
+        }
+      };
+
+      const CAMERA_MODES = [
+        { id: 'isometric', name: 'Wizard Isometric', short: 'Isometric' },
+        { id: 'overhead',  name: 'Overhead Tactical', short: 'Tactical' },
+        { id: 'chase',     name: 'Serpent Chase', short: 'Chase' }
+      ];
+
+      const TOUCH_MODES = [
+        { id: 'dpad',     label: 'Arcane D-Pad',   short: 'D-Pad' },
+        { id: 'joystick', label: 'Arcane Joystick', short: 'Joystick' },
+        { id: 'swipe',    label: 'Swipe Anywhere', short: 'Swipe' }
+      ];
+
+      const WALL_MODES = {
+        classic:   { label: 'Classic Walls',   desc: 'Solid stone border walls' },
+        portal:    { label: 'Arcane Portals',  desc: 'Wrap seamlessly across edges' },
+        ricochet:  { label: 'Runic Ricochet',  desc: 'Deflect 90° off emerald barriers' },
+        labyrinth: { label: 'Cursed Obelisks', desc: '4 inner rune pillars (+15/orb)' }
+      };
+
+      // Symmetrical crimson obelisk grid cells (clear of spawn & showcase paths)
+      const CURSED_OBELISKS = [
+        { x: 4,  z: 4  },
+        { x: 13, z: 4  },
+        { x: 4,  z: 13 },
+        { x: 13, z: 13 }
+      ];
+
+      const DIRS = {
+        UP:    { key: 'UP',    x:  0, z: -1, angle: Math.PI },
+        DOWN:  { key: 'DOWN',  x:  0, z:  1, angle: 0 },
+        LEFT:  { key: 'LEFT',  x: -1, z:  0, angle: -Math.PI / 2 },
+        RIGHT: { key: 'RIGHT', x:  1, z:  0, angle: Math.PI / 2 }
+      };
+
+      const CHRONO_DURATION = 6.0;
+      const CHRONO_SLOW_FACTOR = 1.68;
+      const RELIC_LIFETIME = 9.0;
+
+      /* =====================================================================
+       * 2. SYNTHESIZED WEB AUDIO ENGINE (iOS Safari & Android Chrome Safe)
+       * ===================================================================== */
+      class ArcaneAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.unlocked = false;
+          this.orbPitchStep = 0;
+          this.chronoOsc = null;
+          this.chronoGain = null;
+        }
+
+        // Reliably unlock Web Audio on iOS Safari & Android Chrome on first user gesture
+        unlock() {
+          if (!this.enabled) return;
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!this.ctx) {
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            if (!this.unlocked && this.ctx) {
+              const buffer = this.ctx.createBuffer(1, 1, 22050);
+              const source = this.ctx.createBufferSource();
+              source.buffer = buffer;
+              source.connect(this.ctx.destination);
+              if (source.start) source.start(0);
+              this.unlocked = true;
+            }
+          } catch (e) {
+            // Gracefully ignore audio errors on restricted environments
+          }
+        }
+
+        ensureContext() {
+          if (!this.enabled) return null;
+          this.unlock();
+          return this.ctx;
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          if (!this.enabled) {
+            this.stopChronoHum();
+          } else {
+            this.ensureContext();
+            this.playUiClick();
+          }
+          return this.enabled;
+        }
+
+        playUiClick() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.055);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        }
+
+        playTurn() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(118, now + 0.05);
+          gain.gain.setValueAtTime(0.03, now);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        }
+
+        playManaOrb() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const scale = [523.25, 587.33, 659.25, 739.99, 783.99, 880.0, 987.77, 1046.5];
+          const baseFreq = scale[this.orbPitchStep % scale.length];
+          this.orbPitchStep++;
+
+          const partials = [
+            { mult: 1.0, vol: 0.11, dur: 0.40, type: 'sine' },
+            { mult: 1.5, vol: 0.055, dur: 0.32, type: 'triangle' },
+            { mult: 2.0, vol: 0.04, dur: 0.25, type: 'sine' }
+          ];
+
+          partials.forEach((p, idx) => {
+            const t = now + idx * 0.024;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = p.type;
+            osc.frequency.setValueAtTime(baseFreq * p.mult, t);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(p.vol, t + 0.014);
+            gain.gain.exponentialRampToValueAtTime(0.0006, t + p.dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + p.dur + 0.02);
+          });
+        }
+
+        playPhoenixEmber() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [440, 554.37, 659.25, 880, 1108.73, 1318.51];
+          notes.forEach((freq, i) => {
+            const t = now + i * 0.042;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.015, t + 0.52);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(0.09, t + 0.018);
+            gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.6);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.64);
+          });
+        }
+
+        playChronoCrystal() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [987.77, 783.99, 659.25, 523.25];
+          notes.forEach((freq, i) => {
+            const t = now + i * 0.06;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.91, t + 0.68);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(0.075, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.72);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.75);
+          });
+          this.startChronoHum();
+        }
+
+        startChronoHum() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          this.stopChronoHum();
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(110, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.032, now + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            this.chronoOsc = osc;
+            this.chronoGain = gain;
+          } catch (e) {}
+        }
+
+        stopChronoHum() {
+          if (!this.chronoOsc || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            this.chronoGain.gain.cancelScheduledValues(now);
+            this.chronoGain.gain.setTargetAtTime(0.0001, now, 0.08);
+            const oscRef = this.chronoOsc;
+            setTimeout(() => {
+              try { oscRef.stop(); } catch (e) {}
+            }, 300);
+          } catch (e) {}
+          this.chronoOsc = null;
+          this.chronoGain = null;
+        }
+
+        playPortal() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.13);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.17);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+
+        playRicochet() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const freqs = [392.0, 587.33];
+          freqs.forEach((f, idx) => {
+            const t = now + idx * 0.03;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, t);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.35, t + 0.11);
+            gain.gain.setValueAtTime(0.075, t);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.16);
+          });
+        }
+
+        playGameOver() {
+          this.stopChronoHum();
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const gongPartials = [
+            { freq: 82.4,  vol: 0.22, dur: 1.85, type: 'sine' },
+            { freq: 123.5, vol: 0.13, dur: 1.45, type: 'triangle' },
+            { freq: 196.0, vol: 0.085, dur: 1.2, type: 'sine' },
+            { freq: 271.2, vol: 0.055, dur: 0.9, type: 'sawtooth' }
+          ];
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1050, now);
+          filter.frequency.exponentialRampToValueAtTime(175, now + 1.75);
+          filter.connect(ctx.destination);
+
+          gongPartials.forEach((p) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = p.type;
+            osc.frequency.setValueAtTime(p.freq, now);
+            osc.frequency.exponentialRampToValueAtTime(p.freq * 0.94, now + p.dur);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(p.vol, now + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + p.dur);
+            osc.connect(gain);
+            gain.connect(filter);
+            osc.start(now);
+            osc.stop(now + p.dur + 0.05);
+          });
+        }
+      }
+
+      /* =====================================================================
+       * 3. HAPTIC FEEDBACK HELPER (Gracefully Guarded)
+       * ===================================================================== */
+      class HapticEngine {
+        constructor(enabled = true) {
+          this.enabled = enabled;
+          this.supported = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+        }
+
+        trigger(pattern) {
+          if (!this.enabled || !this.supported) return;
+          try {
+            navigator.vibrate(pattern);
+          } catch (e) {
+            // Ignore unsupported/blocked vibration calls
+          }
+        }
+
+        turn()     { this.trigger(10); }
+        manaOrb()  { this.trigger(20); }
+        relic()    { this.trigger([22, 42, 30]); }
+        portal()   { this.trigger(14); }
+        gameOver() { this.trigger(70); }
+      }
+
+      /* =====================================================================
+       * 4. 2D ARCANE SWIPE TRAIL OVERLAY RENDERER
+       * ===================================================================== */
+      class SwipeTrailRenderer {
+        constructor(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext('2d');
+          this.points = [];
+          this.resize();
+        }
+
+        resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.canvas.width = Math.floor(window.innerWidth * dpr);
+          this.canvas.height = Math.floor(window.innerHeight * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        addPoint(x, y, burst = false) {
+          this.points.push({ x, y, life: 1.0, burst });
+          if (this.points.length > 34) {
+            this.points.shift();
+          }
+        }
+
+        updateAndDraw(dt) {
+          const ctx = this.ctx;
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          if (this.points.length === 0) return;
+
+          for (let i = this.points.length - 1; i >= 0; i--) {
+            this.points[i].life -= dt * 3.2;
+            if (this.points[i].life <= 0) {
+              this.points.splice(i, 1);
+            }
+          }
+
+          if (this.points.length < 2) return;
+
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          for (let i = 1; i < this.points.length; i++) {
+            const p0 = this.points[i - 1];
+            const p1 = this.points[i];
+            const alpha = Math.min(p0.life, p1.life);
+            const width = 2.5 + alpha * 8.5;
+
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.strokeStyle = `rgba(56, 232, 255, ${alpha * 0.42})`;
+            ctx.lineWidth = width;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.strokeStyle = `rgba(248, 222, 147, ${alpha * 0.88})`;
+            ctx.lineWidth = Math.max(1.2, width * 0.36);
+            ctx.stroke();
+
+            if (p1.burst) {
+              ctx.beginPath();
+              ctx.arc(p1.x, p1.y, (1.15 - alpha) * 26 + 4, 0, Math.PI * 2);
+              ctx.strokeStyle = `rgba(125, 249, 255, ${alpha * 0.72})`;
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+          }
+
+          ctx.restore();
+        }
+      }
+
+      /* =====================================================================
+       * 5. PROCEDURAL TEXTURE GENERATORS (No external image URLs)
+       * ===================================================================== */
+      function createStoneTileTexture(isDark) {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        if (isDark) {
+          grad.addColorStop(0, '#101422');
+          grad.addColorStop(0.5, '#0b0e19');
+          grad.addColorStop(1, '#14192a');
+        } else {
+          grad.addColorStop(0, '#252e46');
+          grad.addColorStop(0.5, '#1e263b');
+          grad.addColorStop(1, '#2a344f');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < 600; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const r = Math.random() * 1.8;
+          ctx.fillStyle = Math.random() > 0.5
+            ? (isDark ? 'rgba(120,150,210,0.055)' : 'rgba(195,215,255,0.075)')
+            : 'rgba(0,0,0,0.12)';
+          ctx.fillRect(x, y, r, r);
+        }
+
+        ctx.strokeStyle = isDark ? 'rgba(56, 232, 255, 0.055)' : 'rgba(240, 195, 99, 0.075)';
+        ctx.lineWidth = 1.2;
+        for (let v = 0; v < 3; v++) {
+          ctx.beginPath();
+          let vx = Math.random() * size;
+          let vy = Math.random() * size;
+          ctx.moveTo(vx, vy);
+          for (let s = 0; s < 5; s++) {
+            vx += (Math.random() - 0.5) * 70;
+            vy += (Math.random() - 0.5) * 70;
+            ctx.lineTo(vx, vy);
+          }
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = isDark ? 'rgba(217, 164, 65, 0.14)' : 'rgba(130, 175, 255, 0.18)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(4, 4, size - 8, size - 8);
+
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, size - 2, size - 2);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = IS_COMPACT_MOBILE ? 2 : 4;
+        return tex;
+      }
+
+      function createScaleTexture() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#0d6847';
+        ctx.fillRect(0, 0, size, size);
+
+        const rows = 8;
+        const cols = 8;
+        const w = size / cols;
+        const h = size / rows;
+
+        for (let r = -1; r <= rows; r++) {
+          for (let c = -1; c <= cols; c++) {
+            const ox = (r % 2 === 0 ? 0 : w * 0.5) + c * w;
+            const oy = r * h;
+            const g = ctx.createRadialGradient(ox + w * 0.5, oy + h * 0.4, 2, ox + w * 0.5, oy + h * 0.5, w * 0.65);
+            g.addColorStop(0, '#30e59f');
+            g.addColorStop(0.55, '#118057');
+            g.addColorStop(1, '#063d29');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(ox + w * 0.5, oy + h * 0.5, w * 0.54, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(248, 215, 118, 0.34)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(ox + w * 0.5, oy + h * 0.5, w * 0.5, 0.25 * Math.PI, 0.75 * Math.PI);
+            ctx.stroke();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createGlowSpriteTexture(innerColor, midColor) {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        g.addColorStop(0, innerColor);
+        g.addColorStop(0.32, midColor);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      /* =====================================================================
+       * 6. MAIN GAME APPLICATION CLASS
+       * ===================================================================== */
+      class ArcaneSerpentGame {
+        constructor() {
+          this.audio = new ArcaneAudio();
+          this.prefs = this.loadPrefs();
+          this.haptics = new HapticEngine(this.prefs.haptics);
+
+          // DOM References
+          this.container = document.getElementById('canvas-container');
+          this.swipeCanvas = document.getElementById('swipe-trail-canvas');
+          this.swipeTrail = new SwipeTrailRenderer(this.swipeCanvas);
+          this.vignetteEl = document.getElementById('vignette-overlay');
+          this.popupsEl = document.getElementById('floating-popups');
+          this.hudBar = document.getElementById('hud-bar');
+          this.bottomHints = document.getElementById('bottom-hints');
+          this.bottomHintText = document.getElementById('bottom-hint-text');
+
+          this.titleOverlay = document.getElementById('title-overlay');
+          this.pauseOverlay = document.getElementById('pause-overlay');
+          this.gameoverOverlay = document.getElementById('gameover-overlay');
+
+          // Touch Control Deck Elements
+          this.touchDeck = document.getElementById('touch-deck');
+          this.dpadContainer = document.getElementById('dpad-container');
+          this.dpadPad = document.getElementById('dpad-pad');
+          this.joystickContainer = document.getElementById('joystick-container');
+          this.joystickNub = document.getElementById('joystick-nub');
+
+          // HUD elements
+          this.hudScore = document.getElementById('hud-score');
+          this.hudBest = document.getElementById('hud-best');
+          this.hudLength = document.getElementById('hud-length');
+          this.titleBestScore = document.getElementById('title-best-score');
+          this.cameraLabel = document.getElementById('camera-label');
+          this.touchModeLabel = document.getElementById('touch-mode-label');
+          this.handLabel = document.getElementById('hand-label');
+          this.chronoBuffPill = document.getElementById('chrono-buff-pill');
+          this.chronoTimeText = document.getElementById('chrono-time-text');
+          this.chronoBarFill = document.getElementById('chrono-bar-fill');
+          this.relicAlertPill = document.getElementById('relic-alert-pill');
+          this.relicDot = document.getElementById('relic-dot');
+          this.relicNameText = document.getElementById('relic-name-text');
+          this.relicTimerText = document.getElementById('relic-timer-text');
+          this.relicBarFill = document.getElementById('relic-bar-fill');
+          this.toastBanner = document.getElementById('toast-banner');
+          this.toastText = document.getElementById('toast-text');
+
+          // Persistent High Score
+          this.bestScore = this.loadBestScore();
+          this.updateBestDisplays();
+
+          // Game Settings & State
+          this.state = 'title'; // 'title' | 'playing' | 'paused' | 'gameover'
+          this.difficulty = 'sorcerer';
+          this.wallMode = 'classic'; // 'classic' | 'portal' | 'ricochet' | 'labyrinth'
+          this.cameraModeIndex = 0;
+          this.isPseudoFullscreen = false;
+
+          // Touch Mode & Handedness (Auto-enabled on touch devices, toggleable anytime)
+          this.touchMode = this.prefs.touchMode; // 'dpad' | 'joystick' | 'swipe'
+          this.handSide = this.prefs.handSide;   // 'right' | 'left'
+          this.touchControlsEnabled = IS_TOUCH_DEVICE ? true : this.prefs.desktopTouchOn;
+
+          // Snake Logic State
+          this.segments = [];
+          this.prevSegments = [];
+          this.direction = DIRS.RIGHT;
+          this.inputQueue = [];
+          this.pendingGrowth = 0;
+          this.score = 0;
+          this.orbsCollected = 0;
+          this.orbsSinceRelic = 0;
+          this.moveAccumulator = 0;
+
+          // Food & Relic State
+          this.manaOrbGrid = { x: 12, z: 9 };
+          this.activeRelic = null;
+          this.chronoRemaining = 0;
+
+          // Camera Interaction & Animation State
+          this.clock = new THREE.Clock();
+          this.elapsedTime = 0;
+          this.cameraTargetPos = new THREE.Vector3(0, 18, 17);
+          this.cameraLookTarget = new THREE.Vector3(0, 0, 0.5);
+          this.currentLookAt = new THREE.Vector3(0, 0, 0.5);
+          this.userOrbitYaw = 0;
+          this.userOrbitPitch = 0;
+          this.userZoomOffset = 0;
+          this.isMouseDragging = false;
+          this.lastPointer = { x: 0, y: 0 };
+          this.cameraShake = 0;
+          this.headWorldPos = new THREE.Vector3();
+          this.currentHeadYaw = DIRS.RIGHT.angle;
+          this.toastTimeout = null;
+
+          // 3D Object Pools & References
+          this.braziers = [];
+          this.brazierSparks = [];
+          this.wallMeshes = [];
+          this.portalMeshes = [];
+          this.ricochetMeshes = [];
+          this.obeliskMeshes = [];
+          this.obeliskCrystals = [];
+          this.bodySegmentPool = [];
+          this.particles = [];
+          this.ambientDust = null;
+
+          // Build Scene & Bind Controls
+          this.initScene();
+          this.buildArena();
+          this.buildBraziers();
+          this.buildAmbientManaDust();
+          this.buildSerpentMeshes();
+          this.buildOrbAndRelicMeshes();
+          this.initParticlePool();
+          this.setupTitleShowcase();
+          this.syncControlModeUI();
+          this.syncHapticsUI();
+          this.syncFullscreenUI();
+          this.updateTitleHint();
+          this.bindEvents();
+        }
+
+        /* -------------------------------------------------------------------
+         * Storage Helpers
+         * ------------------------------------------------------------------- */
+        loadBestScore() {
+          try {
+            const val = parseInt(localStorage.getItem(STORAGE_KEY_BEST) || '0', 10);
+            return Number.isFinite(val) && val > 0 ? val : 0;
+          } catch (e) {
+            return 0;
+          }
+        }
+
+        saveBestScore(val) {
+          try {
+            localStorage.setItem(STORAGE_KEY_BEST, String(val));
+          } catch (e) {}
+        }
+
+        loadPrefs() {
+          const defaults = {
+            touchMode: 'dpad',
+            handSide: 'right',
+            haptics: true,
+            desktopTouchOn: false
+          };
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY_PREFS);
+            if (!raw) return defaults;
+            const parsed = JSON.parse(raw);
+            return {
+              touchMode: ['dpad', 'joystick', 'swipe'].includes(parsed.touchMode) ? parsed.touchMode : 'dpad',
+              handSide: parsed.handSide === 'left' ? 'left' : 'right',
+              haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : true,
+              desktopTouchOn: Boolean(parsed.desktopTouchOn)
+            };
+          } catch (e) {
+            return defaults;
+          }
+        }
+
+        savePrefs() {
+          try {
+            localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify({
+              touchMode: this.touchMode,
+              handSide: this.handSide,
+              haptics: this.haptics.enabled,
+              desktopTouchOn: this.touchControlsEnabled
+            }));
+          } catch (e) {}
+        }
+
+        updateBestDisplays() {
+          this.hudBest.textContent = this.bestScore;
+          this.titleBestScore.textContent = this.bestScore;
+        }
+
+        updateTitleHint() {
+          const el = document.getElementById('title-control-hint');
+          if (!el) return;
+          el.textContent = IS_TOUCH_DEVICE
+            ? 'Touch Deck + Continuous Swipe Ready'
+            : 'WASD / Arrows + Touch Deck Ready';
+        }
+
+        gridToWorld(gx, gz, y = 0) {
+          return new THREE.Vector3(gx - HALF_BOARD, y, gz - HALF_BOARD);
+        }
+
+        /* -------------------------------------------------------------------
+         * 3D Scene, Renderer & Mobile-Tuned Lighting Setup
+         * ------------------------------------------------------------------- */
+        initScene() {
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(0x060812);
+          this.scene.fog = new THREE.FogExp2(0x060812, 0.0148);
+
+          const w = window.innerWidth;
+          const h = Math.max(1, window.innerHeight);
+
+          this.camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 145);
+          this.camera.position.set(0, 17, 17.5);
+          this.camera.lookAt(0, 0, 0);
+
+          this.renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            powerPreference: 'high-performance'
+          });
+          this.renderer.setSize(w, h);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          this.renderer.outputEncoding = THREE.sRGBEncoding;
+          this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          this.renderer.toneMappingExposure = 1.18;
+
+          this.container.appendChild(this.renderer.domElement);
+
+          // Procedural Canvas Textures
+          this.texObsidian = createStoneTileTexture(true);
+          this.texSlate = createStoneTileTexture(false);
+          this.texScale = createScaleTexture();
+          this.texGlowCyan = createGlowSpriteTexture('rgba(220,255,255,1)', 'rgba(56,232,255,0.45)');
+          this.texGlowGold = createGlowSpriteTexture('rgba(255,250,210,1)', 'rgba(245,175,65,0.48)');
+
+          // Chamber Lighting
+          this.hemiLight = new THREE.HemisphereLight(0x88a8ff, 0x221633, 0.65);
+          this.scene.add(this.hemiLight);
+
+          const shadowRes = IS_COMPACT_MOBILE ? 1024 : 2048;
+          this.dirLight = new THREE.DirectionalLight(0xdce7ff, 1.05);
+          this.dirLight.position.set(11, 24, 10);
+          this.dirLight.castShadow = true;
+          this.dirLight.shadow.mapSize.width = shadowRes;
+          this.dirLight.shadow.mapSize.height = shadowRes;
+          this.dirLight.shadow.camera.near = 4;
+          this.dirLight.shadow.camera.far = 55;
+          const d = 14;
+          this.dirLight.shadow.camera.left = -d;
+          this.dirLight.shadow.camera.right = d;
+          this.dirLight.shadow.camera.top = d;
+          this.dirLight.shadow.camera.bottom = -d;
+          this.dirLight.shadow.bias = -0.0006;
+          this.scene.add(this.dirLight);
+
+          const rimLight = new THREE.DirectionalLight(0x4b7bff, 0.44);
+          rimLight.position.set(-14, 12, -16);
+          this.scene.add(rimLight);
+        }
+
+        /* -------------------------------------------------------------------
+         * Enchanted 18x18 Chessboard Arena & All 4 Perimeter Modes
+         * ------------------------------------------------------------------- */
+        buildArena() {
+          const arenaGroup = new THREE.Group();
+          this.scene.add(arenaGroup);
+
+          const baseMat = new THREE.MeshStandardMaterial({
+            color: 0x0e1220,
+            roughness: 0.82,
+            metalness: 0.22
+          });
+          const upperSlab = new THREE.Mesh(
+            new THREE.BoxGeometry(GRID_SIZE + 1.5, 0.75, GRID_SIZE + 1.5),
+            baseMat
+          );
+          upperSlab.position.y = -0.52;
+          upperSlab.receiveShadow = true;
+          arenaGroup.add(upperSlab);
+
+          const lowerPlinth = new THREE.Mesh(
+            new THREE.BoxGeometry(GRID_SIZE + 0.2, 0.6, GRID_SIZE + 0.2),
+            new THREE.MeshStandardMaterial({ color: 0x090c16, roughness: 0.9, metalness: 0.15 })
+          );
+          lowerPlinth.position.y = -1.18;
+          arenaGroup.add(lowerPlinth);
+
+          const underRing = new THREE.Mesh(
+            new THREE.RingGeometry(GRID_SIZE * 0.56, GRID_SIZE * 0.59, 56),
+            new THREE.MeshBasicMaterial({
+              color: 0x2cd4ff,
+              transparent: true,
+              opacity: 0.18,
+              side: THREE.DoubleSide
+            })
+          );
+          underRing.rotation.x = -Math.PI / 2;
+          underRing.position.y = -1.45;
+          this.underRing = underRing;
+          arenaGroup.add(underRing);
+
+          // Alternating Obsidian & Arcane Slate Instanced Tiles
+          const tileGeo = new THREE.BoxGeometry(0.965, 0.26, 0.965);
+          const darkMat = new THREE.MeshStandardMaterial({
+            map: this.texObsidian,
+            roughness: 0.42,
+            metalness: 0.28
+          });
+          const lightMat = new THREE.MeshStandardMaterial({
+            map: this.texSlate,
+            roughness: 0.56,
+            metalness: 0.18
+          });
+
+          const totalHalf = (GRID_SIZE * GRID_SIZE) / 2;
+          const darkInstances = new THREE.InstancedMesh(tileGeo, darkMat, totalHalf);
+          const lightInstances = new THREE.InstancedMesh(tileGeo, lightMat, totalHalf);
+          darkInstances.receiveShadow = true;
+          lightInstances.receiveShadow = true;
+
+          const dummy = new THREE.Object3D();
+          let dIdx = 0;
+          let lIdx = 0;
+
+          for (let gx = 0; gx < GRID_SIZE; gx++) {
+            for (let gz = 0; gz < GRID_SIZE; gz++) {
+              const isDark = (gx + gz) % 2 === 0;
+              const yJitter = ((gx * 13 + gz * 7) % 5) * 0.004;
+              dummy.position.set(gx - HALF_BOARD, -0.13 + yJitter, gz - HALF_BOARD);
+              dummy.updateMatrix();
+              if (isDark) {
+                darkInstances.setMatrixAt(dIdx++, dummy.matrix);
+              } else {
+                lightInstances.setMatrixAt(lIdx++, dummy.matrix);
+              }
+            }
+          }
+          arenaGroup.add(darkInstances);
+          arenaGroup.add(lightInstances);
+
+          // Glowing Carved Rune Border Strip
+          const borderDist = GRID_SIZE / 2 + 0.08;
+          this.runeBorderMat = new THREE.MeshStandardMaterial({
+            color: 0xf0c363,
+            emissive: 0xd99626,
+            emissiveIntensity: 1.0,
+            roughness: 0.25,
+            metalness: 0.7
+          });
+
+          const stripSpecs = [
+            { w: GRID_SIZE + 0.26, d: 0.11, x: 0, z: -borderDist },
+            { w: GRID_SIZE + 0.26, d: 0.11, x: 0, z:  borderDist },
+            { w: 0.11, d: GRID_SIZE + 0.26, x: -borderDist, z: 0 },
+            { w: 0.11, d: GRID_SIZE + 0.26, x:  borderDist, z: 0 }
+          ];
+          stripSpecs.forEach((s) => {
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.06, s.d), this.runeBorderMat);
+            strip.position.set(s.x, 0.02, s.z);
+            arenaGroup.add(strip);
+          });
+
+          // Classic Mystical Stone Perimeter Walls
+          const wallDist = GRID_SIZE / 2 + 0.44;
+          const wallStoneMat = new THREE.MeshStandardMaterial({
+            map: this.texObsidian,
+            color: 0x3b445e,
+            roughness: 0.68,
+            metalness: 0.25
+          });
+          const wallGoldTrimMat = new THREE.MeshStandardMaterial({
+            color: 0xc9963b,
+            roughness: 0.35,
+            metalness: 0.78
+          });
+
+          const wallDefs = [
+            { len: GRID_SIZE + 0.5, x: 0, z: -wallDist, rotY: 0 },
+            { len: GRID_SIZE + 0.5, x: 0, z:  wallDist, rotY: 0 },
+            { len: GRID_SIZE + 0.5, x: -wallDist, z: 0, rotY: Math.PI / 2 },
+            { len: GRID_SIZE + 0.5, x:  wallDist, z: 0, rotY: Math.PI / 2 }
+          ];
+
+          wallDefs.forEach((wd) => {
+            const wallGroup = new THREE.Group();
+            wallGroup.position.set(wd.x, 0, wd.z);
+            wallGroup.rotation.y = wd.rotY;
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(wd.len, 0.68, 0.52), wallStoneMat);
+            body.position.y = 0.26;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            wallGroup.add(body);
+
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(wd.len + 0.06, 0.12, 0.62), wallGoldTrimMat);
+            cap.position.y = 0.63;
+            cap.castShadow = true;
+            wallGroup.add(cap);
+
+            for (let px = -GRID_SIZE / 2 + 2; px <= GRID_SIZE / 2 - 2; px += 4) {
+              const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.64), wallStoneMat);
+              pillar.position.set(px, 0.38, 0);
+              pillar.castShadow = true;
+              wallGroup.add(pillar);
+
+              const runeGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), this.runeBorderMat);
+              runeGem.position.set(px, 0.96, 0);
+              wallGroup.add(runeGem);
+            }
+
+            arenaGroup.add(wallGroup);
+            this.wallMeshes.push(wallGroup);
+          });
+
+          // Arcane Portal Energy Curtains
+          this.portalMat = new THREE.MeshBasicMaterial({
+            color: 0x38e8ff,
+            transparent: true,
+            opacity: 0.20,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+
+          wallDefs.forEach((wd) => {
+            const portalGroup = new THREE.Group();
+            portalGroup.position.set(wd.x, 0, wd.z);
+            portalGroup.rotation.y = wd.rotY;
+
+            const lowCurb = new THREE.Mesh(new THREE.BoxGeometry(wd.len, 0.16, 0.42), wallStoneMat);
+            lowCurb.position.y = 0.0;
+            portalGroup.add(lowCurb);
+
+            const curtain = new THREE.Mesh(new THREE.PlaneGeometry(GRID_SIZE, 0.72), this.portalMat);
+            curtain.position.y = 0.42;
+            portalGroup.add(curtain);
+
+            portalGroup.visible = false;
+            arenaGroup.add(portalGroup);
+            this.portalMeshes.push(portalGroup);
+          });
+
+          // Runic Ricochet Emerald Prism Barriers (90-degree bounce walls)
+          this.ricochetMat = new THREE.MeshStandardMaterial({
+            color: 0x22d38a,
+            emissive: 0x10b981,
+            emissiveIntensity: 1.15,
+            roughness: 0.16,
+            metalness: 0.45,
+            transparent: true,
+            opacity: 0.86
+          });
+          this.ricochetBeamMat = new THREE.MeshBasicMaterial({
+            color: 0x6effc8,
+            transparent: true,
+            opacity: 0.42,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+
+          wallDefs.forEach((wd) => {
+            const ricoGroup = new THREE.Group();
+            ricoGroup.position.set(wd.x, 0, wd.z);
+            ricoGroup.rotation.y = wd.rotY;
+
+            const baseCurb = new THREE.Mesh(new THREE.BoxGeometry(wd.len, 0.24, 0.46), wallStoneMat);
+            baseCurb.position.y = 0.06;
+            baseCurb.receiveShadow = true;
+            ricoGroup.add(baseCurb);
+
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE + 0.1, 0.22, 0.18), this.ricochetMat);
+            rail.position.y = 0.40;
+            ricoGroup.add(rail);
+
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE + 0.1, 0.36, 0.28), this.ricochetBeamMat);
+            beam.position.y = 0.42;
+            ricoGroup.add(beam);
+
+            for (let px = -GRID_SIZE / 2 + 1.5; px <= GRID_SIZE / 2 - 1.5; px += 3) {
+              const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.ricochetMat);
+              prism.scale.set(1.1, 1.35, 0.85);
+              prism.position.set(px, 0.56, 0);
+              ricoGroup.add(prism);
+            }
+
+            ricoGroup.visible = false;
+            arenaGroup.add(ricoGroup);
+            this.ricochetMeshes.push(ricoGroup);
+          });
+
+          // Cursed Obelisks (4 inner crimson rune pillars for high-stakes labyrinth play)
+          const obeliskStoneMat = new THREE.MeshStandardMaterial({
+            map: this.texObsidian,
+            color: 0x261a28,
+            roughness: 0.52,
+            metalness: 0.38
+          });
+          const crimsonGemMat = new THREE.MeshStandardMaterial({
+            color: 0xff3b5c,
+            emissive: 0xe11d48,
+            emissiveIntensity: 1.5,
+            roughness: 0.14,
+            metalness: 0.35
+          });
+          const crimsonRingMat = new THREE.MeshBasicMaterial({
+            color: 0xff4d6d,
+            transparent: true,
+            opacity: 0.65,
+            side: THREE.DoubleSide,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+
+          CURSED_OBELISKS.forEach((cell, idx) => {
+            const obGroup = new THREE.Group();
+            const wp = this.gridToWorld(cell.x, cell.z, 0);
+            obGroup.position.set(wp.x, 0, wp.z);
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.84), obeliskStoneMat);
+            base.position.y = 0.12;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            obGroup.add(base);
+
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.15, 4), obeliskStoneMat);
+            shaft.rotation.y = Math.PI / 4;
+            shaft.position.y = 0.78;
+            shaft.castShadow = true;
+            obGroup.add(shaft);
+
+            const band = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.56), crimsonGemMat);
+            band.position.y = 0.84;
+            obGroup.add(band);
+
+            const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), crimsonGemMat);
+            crystal.scale.set(0.85, 1.35, 0.85);
+            crystal.position.y = 1.66;
+            obGroup.add(crystal);
+
+            const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 24), crimsonRingMat);
+            floorRing.rotation.x = -Math.PI / 2;
+            floorRing.position.y = 0.03;
+            obGroup.add(floorRing);
+
+            obGroup.visible = false;
+            arenaGroup.add(obGroup);
+            this.obeliskMeshes.push(obGroup);
+            this.obeliskCrystals.push({ mesh: crystal, ring: floorRing, phase: idx * 1.57 });
+          });
+        }
+
+        updatePerimeterVisuals() {
+          const mode = this.wallMode;
+          const showWalls = mode === 'classic' || mode === 'labyrinth';
+          const showPortals = mode === 'portal';
+          const showRicochet = mode === 'ricochet';
+          const showObelisks = mode === 'labyrinth';
+
+          this.wallMeshes.forEach((m) => (m.visible = showWalls));
+          this.portalMeshes.forEach((m) => (m.visible = showPortals));
+          this.ricochetMeshes.forEach((m) => (m.visible = showRicochet));
+          this.obeliskMeshes.forEach((m) => (m.visible = showObelisks));
+
+          if (mode === 'portal') {
+            this.runeBorderMat.color.setHex(0x63f2ff);
+            this.runeBorderMat.emissive.setHex(0x16b8ff);
+            this.runeBorderMat.emissiveIntensity = 1.45;
+          } else if (mode === 'ricochet') {
+            this.runeBorderMat.color.setHex(0x52f7b0);
+            this.runeBorderMat.emissive.setHex(0x10b981);
+            this.runeBorderMat.emissiveIntensity = 1.35;
+          } else if (mode === 'labyrinth') {
+            this.runeBorderMat.color.setHex(0xff647f);
+            this.runeBorderMat.emissive.setHex(0xe11d48);
+            this.runeBorderMat.emissiveIntensity = 1.35;
+          } else {
+            this.runeBorderMat.color.setHex(0xf0c363);
+            this.runeBorderMat.emissive.setHex(0xd99626);
+            this.runeBorderMat.emissiveIntensity = 0.95;
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * Four Flickering Corner Braziers with Rising Fire Sparks
+         * ------------------------------------------------------------------- */
+        buildBraziers() {
+          const offset = GRID_SIZE / 2 + 0.72;
+          const corners = [
+            { x: -offset, z: -offset },
+            { x:  offset, z: -offset },
+            { x: -offset, z:  offset },
+            { x:  offset, z:  offset }
+          ];
+
+          const ironMat = new THREE.MeshStandardMaterial({ color: 0x1b1f2e, roughness: 0.48, metalness: 0.78 });
+          const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xb98232, roughness: 0.35, metalness: 0.82 });
+          const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e24 });
+          const flameOuterMat = new THREE.MeshBasicMaterial({
+            color: 0xff7b1f,
+            transparent: true,
+            opacity: 0.84,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const flameInnerMat = new THREE.MeshBasicMaterial({
+            color: 0xfff0a3,
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+          const sparkMat = new THREE.MeshBasicMaterial({
+            color: 0xffc35c,
+            transparent: true,
+            opacity: 0.9,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+
+          const sparksPerBrazier = IS_COMPACT_MOBILE ? 3 : 5;
+
+          corners.forEach((pos, idx) => {
+            const g = new THREE.Group();
+            g.position.set(pos.x, 0, pos.z);
+
+            const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.62, 0.72, 6), ironMat);
+            plinth.position.y = 0.25;
+            plinth.castShadow = true;
+            g.add(plinth);
+
+            const column = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.95, 6), ironMat);
+            column.position.y = 1.05;
+            column.castShadow = true;
+            g.add(column);
+
+            const collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 16), bronzeMat);
+            collar.rotation.x = Math.PI / 2;
+            collar.position.y = 1.48;
+            g.add(collar);
+
+            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.26, 0.42, 8), ironMat);
+            bowl.position.y = 1.72;
+            bowl.castShadow = true;
+            g.add(bowl);
+
+            const coals = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), emberMat);
+            coals.scale.set(1, 0.4, 1);
+            coals.position.y = 1.9;
+            g.add(coals);
+
+            const outerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.05, 7), flameOuterMat);
+            outerFlame.position.y = 2.38;
+            g.add(outerFlame);
+
+            const innerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.68, 6), flameInnerMat);
+            innerFlame.position.y = 2.25;
+            g.add(innerFlame);
+
+            const halo = new THREE.Sprite(
+              new THREE.SpriteMaterial({
+                map: this.texGlowGold,
+                color: 0xff9b3d,
+                transparent: true,
+                opacity: 0.55,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+              })
+            );
+            halo.position.y = 2.35;
+            halo.scale.set(2.4, 2.4, 1);
+            g.add(halo);
+
+            const light = new THREE.PointLight(0xff8c32, 1.85, 16, 1.7);
+            light.position.y = 2.55;
+            g.add(light);
+
+            for (let s = 0; s < sparksPerBrazier; s++) {
+              const sp = new THREE.Mesh(sparkGeo, sparkMat);
+              g.add(sp);
+              this.brazierSparks.push({
+                mesh: sp,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.75 + Math.random() * 0.75,
+                radius: 0.08 + Math.random() * 0.24
+              });
+            }
+
+            this.scene.add(g);
+            this.braziers.push({
+              group: g,
+              outerFlame,
+              innerFlame,
+              halo,
+              light,
+              seed: idx * 2.17 + 0.5
+            });
+          });
+        }
+
+        /* -------------------------------------------------------------------
+         * Drifting Ambient Golden & Cyan Mana Dust (Mobile-Tuned Count)
+         * ------------------------------------------------------------------- */
+        buildAmbientManaDust() {
+          const count = IS_COMPACT_MOBILE ? 115 : 210;
+          const positions = new Float32Array(count * 3);
+          const colors = new Float32Array(count * 3);
+          this.dustMeta = [];
+
+          const cGold = new THREE.Color(0xf8d97c);
+          const cCyan = new THREE.Color(0x4beeff);
+          const cViolet = new THREE.Color(0xc585ff);
+
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 3.5 + Math.random() * 14.5;
+            positions[i * 3] = Math.cos(angle) * radius;
+            positions[i * 3 + 1] = -0.8 + Math.random() * 9.5;
+            positions[i * 3 + 2] = Math.sin(angle) * radius;
+
+            const roll = Math.random();
+            const col = roll < 0.52 ? cGold : roll < 0.88 ? cCyan : cViolet;
+            colors[i * 3] = col.r;
+            colors[i * 3 + 1] = col.g;
+            colors[i * 3 + 2] = col.b;
+
+            this.dustMeta.push({
+              speedY: 0.16 + Math.random() * 0.28,
+              orbitSpeed: (Math.random() - 0.5) * 0.14
+            });
+          }
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+          const mat = new THREE.PointsMaterial({
+            size: 0.34,
+            map: this.texGlowGold,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+
+          this.ambientDust = new THREE.Points(geo, mat);
+          this.scene.add(this.ambientDust);
+        }
+
+        /* -------------------------------------------------------------------
+         * The Arcane Serpent: Sculpted Head, Emerald-Gold Eyes & Body Pool
+         * ------------------------------------------------------------------- */
+        buildSerpentMeshes() {
+          this.serpentGroup = new THREE.Group();
+          this.scene.add(this.serpentGroup);
+
+          this.serpentScaleMat = new THREE.MeshStandardMaterial({
+            map: this.texScale,
+            color: 0x32e09b,
+            emissive: 0x073b27,
+            emissiveIntensity: 0.55,
+            roughness: 0.28,
+            metalness: 0.42
+          });
+
+          this.serpentGoldMat = new THREE.MeshStandardMaterial({
+            color: 0xf4c860,
+            emissive: 0x6b470c,
+            emissiveIntensity: 0.35,
+            roughness: 0.24,
+            metalness: 0.85
+          });
+
+          this.serpentEyeMat = new THREE.MeshBasicMaterial({ color: 0xb8ff8c });
+
+          this.headGroup = new THREE.Group();
+
+          const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), this.serpentScaleMat);
+          cranium.scale.set(0.95, 0.76, 1.18);
+          cranium.position.set(0, 0.44, 0.02);
+          cranium.castShadow = true;
+          this.headGroup.add(cranium);
+
+          const snout = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.62, 8), this.serpentScaleMat);
+          snout.rotation.x = Math.PI / 2;
+          snout.scale.set(1.0, 1.0, 0.66);
+          snout.position.set(0, 0.39, 0.46);
+          snout.castShadow = true;
+          this.headGroup.add(snout);
+
+          const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), this.serpentGoldMat);
+          crown.scale.set(0.7, 0.55, 1.7);
+          crown.position.set(0, 0.72, 0.08);
+          this.headGroup.add(crown);
+
+          [-1, 1].forEach((side) => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.58, 7), this.serpentGoldMat);
+            horn.position.set(side * 0.23, 0.67, -0.26);
+            horn.rotation.x = -Math.PI * 0.34;
+            horn.rotation.z = side * -0.24;
+            horn.castShadow = true;
+            this.headGroup.add(horn);
+
+            const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.34), this.serpentGoldMat);
+            cheek.position.set(side * 0.34, 0.40, 0.06);
+            cheek.rotation.y = side * -0.22;
+            this.headGroup.add(cheek);
+
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 10), this.serpentEyeMat);
+            eye.position.set(side * 0.25, 0.52, 0.26);
+            this.headGroup.add(eye);
+          });
+
+          this.tongueGroup = new THREE.Group();
+          const tongueStem = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.02, 0.28),
+            new THREE.MeshBasicMaterial({ color: 0x4df6ff })
+          );
+          tongueStem.position.set(0, 0.31, 0.78);
+          this.tongueGroup.add(tongueStem);
+          this.headGroup.add(this.tongueGroup);
+
+          this.headLight = new THREE.PointLight(0x2be8a8, 1.55, 6.2, 1.7);
+          this.headLight.position.set(0, 0.95, 0.15);
+          this.headGroup.add(this.headLight);
+
+          this.headFloorRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.36, 0.54, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0x32f5b5,
+              transparent: true,
+              opacity: 0.48,
+              side: THREE.DoubleSide,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          this.headFloorRing.rotation.x = -Math.PI / 2;
+          this.headFloorRing.position.y = 0.03;
+          this.headGroup.add(this.headFloorRing);
+
+          this.serpentGroup.add(this.headGroup);
+
+          const sphereSegs = IS_COMPACT_MOBILE ? 10 : 14;
+          this.bodySphereGeo = new THREE.SphereGeometry(0.37, sphereSegs, Math.max(8, sphereSegs - 2));
+          this.dorsalFinGeo = new THREE.ConeGeometry(0.09, 0.25, 4);
+          this.goldBandGeo = new THREE.TorusGeometry(0.32, 0.042, 6, 12);
+        }
+
+        ensureBodyPoolSize(needed) {
+          while (this.bodySegmentPool.length < needed) {
+            const segGroup = new THREE.Group();
+
+            const sphere = new THREE.Mesh(this.bodySphereGeo, this.serpentScaleMat);
+            sphere.scale.set(0.95, 0.80, 1.12);
+            sphere.castShadow = true;
+            sphere.receiveShadow = true;
+            segGroup.add(sphere);
+
+            const fin = new THREE.Mesh(this.dorsalFinGeo, this.serpentGoldMat);
+            fin.position.set(0, 0.34, 0);
+            fin.rotation.x = -0.35;
+            segGroup.add(fin);
+
+            const band = new THREE.Mesh(this.goldBandGeo, this.serpentGoldMat);
+            band.scale.set(0.98, 0.84, 1);
+            band.visible = this.bodySegmentPool.length % 2 === 0;
+            segGroup.add(band);
+
+            segGroup.visible = false;
+            this.serpentGroup.add(segGroup);
+            this.bodySegmentPool.push(segGroup);
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * Magical Mana Orb & Special Relics (Phoenix Ember, Chrono Crystal)
+         * ------------------------------------------------------------------- */
+        buildOrbAndRelicMeshes() {
+          this.manaOrbGroup = new THREE.Group();
+
+          this.manaOrbCore = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(0.28, 1),
+            new THREE.MeshStandardMaterial({
+              color: 0x7df9ff,
+              emissive: 0x26d9ff,
+              emissiveIntensity: 1.35,
+              roughness: 0.12,
+              metalness: 0.25
+            })
+          );
+          this.manaOrbGroup.add(this.manaOrbCore);
+
+          const goldRingMat = new THREE.MeshStandardMaterial({
+            color: 0xffd773,
+            emissive: 0xb87614,
+            emissiveIntensity: 0.55,
+            roughness: 0.2,
+            metalness: 0.9
+          });
+          this.manaRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.028, 8, 24), goldRingMat);
+          this.manaRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.022, 8, 24), goldRingMat);
+          this.manaOrbGroup.add(this.manaRing1);
+          this.manaOrbGroup.add(this.manaRing2);
+
+          this.manaSparkles = [];
+          const sparkGeo = new THREE.OctahedronGeometry(0.055, 0);
+          const sparkMat = new THREE.MeshBasicMaterial({ color: 0xfff3ba });
+          for (let i = 0; i < 3; i++) {
+            const sp = new THREE.Mesh(sparkGeo, sparkMat);
+            this.manaOrbGroup.add(sp);
+            this.manaSparkles.push(sp);
+          }
+
+          const orbHalo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: this.texGlowCyan,
+              color: 0x7df9ff,
+              transparent: true,
+              opacity: 0.55,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          orbHalo.scale.set(1.6, 1.6, 1);
+          this.manaOrbGroup.add(orbHalo);
+
+          this.manaOrbLight = new THREE.PointLight(0x4beeff, 1.65, 6.5, 1.6);
+          this.manaOrbGroup.add(this.manaOrbLight);
+          this.scene.add(this.manaOrbGroup);
+
+          // Special Relic Container
+          this.relicContainer = new THREE.Group();
+          this.relicContainer.visible = false;
+          this.scene.add(this.relicContainer);
+
+          // Phoenix Ember
+          this.phoenixGroup = new THREE.Group();
+          const phCore = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.34, 0),
+            new THREE.MeshStandardMaterial({
+              color: 0xff6230,
+              emissive: 0xff3b0a,
+              emissiveIntensity: 1.6,
+              roughness: 0.15,
+              metalness: 0.35
+            })
+          );
+          phCore.scale.set(1, 1.25, 1);
+          this.phoenixGroup.add(phCore);
+
+          this.phoenixShards = [];
+          const shardMat = new THREE.MeshBasicMaterial({ color: 0xffc857 });
+          for (let i = 0; i < 4; i++) {
+            const sh = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.24, 4), shardMat);
+            this.phoenixGroup.add(sh);
+            this.phoenixShards.push(sh);
+          }
+
+          const phHalo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: this.texGlowGold,
+              color: 0xff5a26,
+              transparent: true,
+              opacity: 0.72,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          phHalo.scale.set(2.0, 2.0, 1);
+          this.phoenixGroup.add(phHalo);
+          this.relicContainer.add(this.phoenixGroup);
+
+          // Chrono Crystal
+          this.chronoGroup = new THREE.Group();
+          const chCore = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.32, 0),
+            new THREE.MeshStandardMaterial({
+              color: 0xc982ff,
+              emissive: 0x8b3dff,
+              emissiveIntensity: 1.55,
+              roughness: 0.1,
+              metalness: 0.45
+            })
+          );
+          chCore.scale.set(0.85, 1.48, 0.85);
+          this.chronoGroup.add(chCore);
+
+          this.chronoRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.46, 0.03, 8, 24),
+            new THREE.MeshStandardMaterial({
+              color: 0xe2c7ff,
+              emissive: 0x9b5cff,
+              emissiveIntensity: 0.9,
+              metalness: 0.8,
+              roughness: 0.2
+            })
+          );
+          this.chronoGroup.add(this.chronoRing);
+
+          const chHalo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: this.texGlowCyan,
+              color: 0xb66bff,
+              transparent: true,
+              opacity: 0.68,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          chHalo.scale.set(1.9, 1.9, 1);
+          this.chronoGroup.add(chHalo);
+          this.relicContainer.add(this.chronoGroup);
+
+          this.relicLight = new THREE.PointLight(0xff6b2b, 2.1, 7.5, 1.5);
+          this.relicLight.position.y = 0.65;
+          this.relicContainer.add(this.relicLight);
+
+          this.relicFloorRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.42, 0.56, 28),
+            new THREE.MeshBasicMaterial({
+              color: 0xff7733,
+              transparent: true,
+              opacity: 0.72,
+              side: THREE.DoubleSide,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            })
+          );
+          this.relicFloorRing.rotation.x = -Math.PI / 2;
+          this.relicFloorRing.position.y = 0.04;
+          this.relicContainer.add(this.relicFloorRing);
+        }
+
+        /* -------------------------------------------------------------------
+         * 3D Particle Burst System (Mobile-Tuned Pool Size)
+         * ------------------------------------------------------------------- */
+        initParticlePool() {
+          const poolSize = IS_COMPACT_MOBILE ? 90 : 150;
+          const geo = new THREE.OctahedronGeometry(0.11, 0);
+
+          for (let i = 0; i < poolSize; i++) {
+            const mat = new THREE.MeshBasicMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 1,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.visible = false;
+            this.scene.add(mesh);
+
+            this.particles.push({
+              mesh,
+              active: false,
+              vel: new THREE.Vector3(),
+              age: 0,
+              maxAge: 0.8,
+              gravity: -3.2,
+              baseScale: 1
+            });
+          }
+        }
+
+        spawnBurst(worldPos, colors, count = 22, speed = 4.6, lift = 3.2) {
+          const scaledCount = IS_COMPACT_MOBILE ? Math.ceil(count * 0.68) : count;
+          let spawned = 0;
+          for (let i = 0; i < this.particles.length && spawned < scaledCount; i++) {
+            const p = this.particles[i];
+            if (p.active) continue;
+
+            p.active = true;
+            p.age = 0;
+            p.maxAge = 0.45 + Math.random() * 0.52;
+            p.baseScale = 0.55 + Math.random() * 0.92;
+            p.gravity = -3.8 - Math.random() * 2.0;
+
+            const theta = Math.random() * Math.PI * 2;
+            const spd = (0.35 + Math.random() * 0.75) * speed;
+            p.vel.set(
+              Math.cos(theta) * spd,
+              lift * (0.4 + Math.random() * 0.8),
+              Math.sin(theta) * spd
+            );
+
+            p.mesh.position.copy(worldPos);
+            p.mesh.position.y += 0.35;
+            p.mesh.scale.setScalar(p.baseScale);
+            p.mesh.material.color.setHex(colors[spawned % colors.length]);
+            p.mesh.material.opacity = 1;
+            p.mesh.visible = true;
+            spawned++;
+          }
+        }
+
+        updateParticles(dt) {
+          for (let i = 0; i < this.particles.length; i++) {
+            const p = this.particles[i];
+            if (!p.active) continue;
+
+            p.age += dt;
+            if (p.age >= p.maxAge) {
+              p.active = false;
+              p.mesh.visible = false;
+              continue;
+            }
+
+            p.vel.y += p.gravity * dt;
+            p.vel.multiplyScalar(1 - dt * 1.4);
+            p.mesh.position.addScaledVector(p.vel, dt);
+            if (p.mesh.position.y < 0.08) {
+              p.mesh.position.y = 0.08;
+              p.vel.y *= -0.35;
+            }
+
+            p.mesh.rotation.x += dt * 7;
+            p.mesh.rotation.y += dt * 9;
+
+            const t = p.age / p.maxAge;
+            const s = p.baseScale * (1 - t * 0.85);
+            p.mesh.scale.setScalar(Math.max(0.01, s));
+            p.mesh.material.opacity = 1 - t * t;
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * Projected 3D-to-2D Floating Score Popups & Toasts
+         * ------------------------------------------------------------------- */
+        spawnScorePopup(worldPos, text, colorHex = '#f8de93') {
+          const v = worldPos.clone();
+          v.y += 1.05;
+          v.project(this.camera);
+
+          const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+          const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+
+          const el = document.createElement('div');
+          el.className = 'score-popup text-base sm:text-xl';
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+          el.style.color = colorHex;
+          el.textContent = text;
+          this.popupsEl.appendChild(el);
+
+          setTimeout(() => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 1100);
+        }
+
+        showToast(msg) {
+          this.toastText.textContent = msg;
+          this.toastBanner.style.opacity = '1';
+          this.toastBanner.style.transform = 'translate(-50%, 0px)';
+          clearTimeout(this.toastTimeout);
+          this.toastTimeout = setTimeout(() => {
+            this.toastBanner.style.opacity = '0';
+            this.toastBanner.style.transform = 'translate(-50%, -6px)';
+          }, 1750);
+        }
+
+        /* -------------------------------------------------------------------
+         * Touch Control Mode, Dock & Handedness UI Synchronization
+         * ------------------------------------------------------------------- */
+        isTouchDeckActiveOnScreen() {
+          return (
+            this.state === 'playing' &&
+            this.touchControlsEnabled &&
+            (this.touchMode === 'dpad' || this.touchMode === 'joystick')
+          );
+        }
+
+        syncControlModeUI() {
+          const modeObj = TOUCH_MODES.find((m) => m.id === this.touchMode) || TOUCH_MODES[0];
+
+          document.getElementById('icon-mode-dpad').classList.toggle('hidden', this.touchMode !== 'dpad');
+          document.getElementById('icon-mode-joy').classList.toggle('hidden', this.touchMode !== 'joystick');
+          document.getElementById('icon-mode-swipe').classList.toggle('hidden', this.touchMode !== 'swipe');
+          this.touchModeLabel.textContent = this.touchControlsEnabled ? modeObj.short : 'Off';
+
+          document.querySelectorAll('#title-touch-selector button').forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-touch') === this.touchMode);
+          });
+
+          this.touchDeck.classList.toggle('dock-right', this.handSide === 'right');
+          this.touchDeck.classList.toggle('dock-left', this.handSide === 'left');
+          this.handLabel.textContent = this.handSide === 'right' ? 'R' : 'L';
+
+          const showDeck = this.isTouchDeckActiveOnScreen();
+          this.touchDeck.classList.toggle('hidden', !showDeck);
+          this.dpadContainer.classList.toggle('hidden', !(showDeck && this.touchMode === 'dpad'));
+          this.joystickContainer.classList.toggle('hidden', !(showDeck && this.touchMode === 'joystick'));
+
+          const handBtn = document.getElementById('btn-hand-swap');
+          handBtn.style.opacity = showDeck ? '1' : '0.45';
+
+          if (this.state === 'playing') {
+            if (!showDeck && IS_TOUCH_DEVICE) {
+              this.bottomHintText.innerHTML = '<strong class="text-cyan-200">Swipe Anywhere</strong> Steer • <strong class="text-amber-200">2-Finger</strong> Orbit / Pinch';
+              this.bottomHints.classList.remove('hidden');
+              this.bottomHints.classList.add('flex');
+              this.bottomHints.style.opacity = '0.88';
+            } else if (!IS_TOUCH_DEVICE && !showDeck) {
+              this.bottomHintText.innerHTML = '<strong class="text-amber-200">WASD / Arrows</strong> Move • <strong class="text-amber-200">C</strong> Camera • <strong class="text-amber-200">Space</strong> Pause • <strong class="text-amber-200">Drag</strong> Orbit';
+              this.bottomHints.classList.remove('hidden');
+              this.bottomHints.classList.add('flex');
+              this.bottomHints.style.opacity = '0.85';
+            } else {
+              this.bottomHints.classList.add('hidden');
+              this.bottomHints.classList.remove('flex');
+            }
+          } else {
+            this.bottomHints.classList.add('hidden');
+            this.bottomHints.classList.remove('flex');
+          }
+        }
+
+        cycleTouchControlMode() {
+          this.audio.playUiClick();
+          this.haptics.turn();
+
+          if (!IS_TOUCH_DEVICE && !this.touchControlsEnabled) {
+            this.touchControlsEnabled = true;
+          } else {
+            const idx = TOUCH_MODES.findIndex((m) => m.id === this.touchMode);
+            const nextIdx = idx + 1;
+            if (!IS_TOUCH_DEVICE && nextIdx >= TOUCH_MODES.length) {
+              this.touchControlsEnabled = false;
+              this.touchMode = 'dpad';
+            } else {
+              this.touchControlsEnabled = true;
+              this.touchMode = TOUCH_MODES[nextIdx % TOUCH_MODES.length].id;
+            }
+          }
+
+          this.savePrefs();
+          this.syncControlModeUI();
+
+          if (!this.touchControlsEnabled) {
+            this.showToast('Touch Deck: Hidden (Keyboard Mode)');
+          } else {
+            const modeObj = TOUCH_MODES.find((m) => m.id === this.touchMode);
+            this.showToast(`Controls: ${modeObj.label}`);
+          }
+        }
+
+        swapHandedness() {
+          this.audio.playUiClick();
+          this.haptics.turn();
+          this.handSide = this.handSide === 'right' ? 'left' : 'right';
+          this.savePrefs();
+          this.syncControlModeUI();
+          this.showToast(this.handSide === 'right' ? 'Dock: Right-Handed' : 'Dock: Left-Handed');
+        }
+
+        syncHapticsUI() {
+          document.getElementById('icon-haptics-on').classList.toggle('hidden', !this.haptics.enabled);
+          document.getElementById('icon-haptics-off').classList.toggle('hidden', this.haptics.enabled);
+        }
+
+        toggleHaptics() {
+          this.haptics.enabled = !this.haptics.enabled;
+          this.audio.playUiClick();
+          if (this.haptics.enabled) this.haptics.manaOrb();
+          this.savePrefs();
+          this.syncHapticsUI();
+          this.showToast(this.haptics.enabled ? 'Haptics: On' : 'Haptics: Off');
+        }
+
+        /* -------------------------------------------------------------------
+         * Mobile & Desktop Fullscreen Mode (Native + iOS Immersive Fallback)
+         * ------------------------------------------------------------------- */
+        isNativeFullscreen() {
+          return Boolean(
+            document.fullscreenElement ||
+            document.webkitFullscreenElement ||
+            document.mozFullScreenElement ||
+            document.msFullscreenElement
+          );
+        }
+
+        isFullscreenActive() {
+          return this.isNativeFullscreen() || this.isPseudoFullscreen;
+        }
+
+        syncFullscreenUI() {
+          const active = this.isFullscreenActive();
+
+          const hudBtn = document.getElementById('btn-fullscreen');
+          const hudEnter = document.getElementById('icon-fs-enter');
+          const hudExit = document.getElementById('icon-fs-exit');
+          if (hudBtn && hudEnter && hudExit) {
+            hudBtn.classList.toggle('fs-active', active);
+            hudEnter.classList.toggle('hidden', active);
+            hudExit.classList.toggle('hidden', !active);
+          }
+
+          const titleBtn = document.getElementById('btn-title-fullscreen');
+          const titleEnter = document.getElementById('title-fs-enter');
+          const titleExit = document.getElementById('title-fs-exit');
+          const titleLabel = document.getElementById('title-fs-label');
+          if (titleBtn && titleEnter && titleExit && titleLabel) {
+            titleBtn.classList.toggle('fs-active', active);
+            titleEnter.classList.toggle('hidden', active);
+            titleExit.classList.toggle('hidden', !active);
+            titleLabel.textContent = active ? 'Exit Full' : 'Fullscreen';
+          }
+
+          document.body.classList.toggle('immersive-fullscreen', active);
+        }
+
+        async toggleFullscreen() {
+          this.audio.unlock();
+          this.audio.playUiClick();
+          this.haptics.turn();
+
+          if (this.isNativeFullscreen()) {
+            try {
+              const exitFn =
+                document.exitFullscreen ||
+                document.webkitExitFullscreen ||
+                document.mozCancelFullScreen ||
+                document.msExitFullscreen;
+              if (exitFn) await exitFn.call(document);
+            } catch (e) {}
+            this.isPseudoFullscreen = false;
+            this.syncFullscreenUI();
+            this.showToast('Exited Fullscreen');
+            return;
+          }
+
+          if (this.isPseudoFullscreen) {
+            this.isPseudoFullscreen = false;
+            this.syncFullscreenUI();
+            this.showToast('Exited Immersive Mode');
+            return;
+          }
+
+          const el = document.documentElement;
+          const reqFn =
+            el.requestFullscreen ||
+            el.webkitRequestFullscreen ||
+            el.mozRequestFullScreen ||
+            el.msRequestFullscreen;
+
+          if (reqFn) {
+            try {
+              const res = reqFn.call(el, { navigationUI: 'hide' });
+              if (res && typeof res.then === 'function') {
+                await res;
+              }
+              this.isPseudoFullscreen = false;
+              this.syncFullscreenUI();
+              this.showToast('Fullscreen Mode Active');
+              return;
+            } catch (err) {
+              // Fall through to immersive fallback (e.g. iframe restriction or iOS Safari)
+            }
+          }
+
+          this.isPseudoFullscreen = true;
+          try { window.scrollTo(0, 1); } catch (e) {}
+          this.syncFullscreenUI();
+          this.showToast(
+            IS_TOUCH_DEVICE
+              ? 'Immersive View On (Add to Home Screen for OS Fullscreen)'
+              : 'Immersive Full View Active'
+          );
+        }
+
+        /* -------------------------------------------------------------------
+         * Title Showcase & Core Game Lifecycle
+         * ------------------------------------------------------------------- */
+        setupTitleShowcase() {
+          this.segments = [
+            { x: 9, z: 9 },
+            { x: 8, z: 9 },
+            { x: 7, z: 9 },
+            { x: 6, z: 9 },
+            { x: 6, z: 10 },
+            { x: 6, z: 11 }
+          ];
+          this.prevSegments = this.segments.map((s) => ({ ...s }));
+          this.direction = DIRS.RIGHT;
+          this.currentHeadYaw = DIRS.RIGHT.angle;
+          this.manaOrbGrid = { x: 13, z: 9 };
+          this.activeRelic = null;
+          this.relicContainer.visible = false;
+          this.updatePerimeterVisuals();
+          this.renderSerpentVisuals(1);
+        }
+
+        startNewGame() {
+          this.audio.unlock();
+          this.audio.playUiClick();
+          this.haptics.turn();
+          this.audio.orbPitchStep = 0;
+          this.audio.stopChronoHum();
+
+          this.state = 'playing';
+          this.score = 0;
+          this.orbsCollected = 0;
+          this.orbsSinceRelic = 0;
+          this.pendingGrowth = 0;
+          this.moveAccumulator = 0;
+          this.chronoRemaining = 0;
+          this.activeRelic = null;
+          this.relicContainer.visible = false;
+          this.inputQueue = [];
+          this.cameraShake = 0;
+
+          const startX = 7;
+          const startZ = Math.floor(GRID_SIZE / 2);
+          this.segments = [
+            { x: startX,     z: startZ },
+            { x: startX - 1, z: startZ },
+            { x: startX - 2, z: startZ },
+            { x: startX - 3, z: startZ }
+          ];
+          this.prevSegments = this.segments.map((s) => ({ ...s }));
+          this.direction = DIRS.RIGHT;
+          this.currentHeadYaw = DIRS.RIGHT.angle;
+
+          this.updatePerimeterVisuals();
+          this.spawnManaOrb();
+
+          this.userOrbitYaw = 0;
+          this.userOrbitPitch = 0;
+
+          this.updateHudStats();
+          this.updateBuffHud();
+          this.setChronoVisuals(false);
+
+          this.titleOverlay.classList.add('overlay-hidden');
+          this.pauseOverlay.classList.add('overlay-hidden');
+          this.gameoverOverlay.classList.add('overlay-hidden');
+          this.hudBar.style.opacity = '1';
+
+          this.syncControlModeUI();
+          this.syncPauseIcon();
+        }
+
+        togglePause() {
+          if (this.state === 'playing') {
+            this.state = 'paused';
+            this.audio.playUiClick();
+            this.audio.stopChronoHum();
+            this.pauseOverlay.classList.remove('overlay-hidden');
+            this.syncControlModeUI();
+            this.syncPauseIcon();
+          } else if (this.state === 'paused') {
+            this.state = 'playing';
+            this.audio.playUiClick();
+            if (this.chronoRemaining > 0) this.audio.startChronoHum();
+            this.pauseOverlay.classList.add('overlay-hidden');
+            this.syncControlModeUI();
+            this.syncPauseIcon();
+          }
+        }
+
+        returnToMenu() {
+          this.audio.playUiClick();
+          this.audio.stopChronoHum();
+          this.state = 'title';
+          this.chronoRemaining = 0;
+          this.setChronoVisuals(false);
+          this.pauseOverlay.classList.add('overlay-hidden');
+          this.gameoverOverlay.classList.add('overlay-hidden');
+          this.titleOverlay.classList.remove('overlay-hidden');
+          this.hudBar.style.opacity = '0';
+          this.syncControlModeUI();
+          this.setupTitleShowcase();
+        }
+
+        triggerGameOver(reason, isVictory = false) {
+          this.state = 'gameover';
+          this.cameraShake = isVictory ? 0.25 : 0.72;
+          this.haptics.gameOver();
+
+          if (isVictory) {
+            this.audio.playPhoenixEmber();
+          } else {
+            this.audio.playGameOver();
+          }
+
+          this.spawnBurst(
+            this.headWorldPos,
+            isVictory ? [0xffe066, 0x38e8ff, 0x32f5b5] : [0xff5e3a, 0xffb84d, 0x38e8ff],
+            36,
+            6.0,
+            4.2
+          );
+
+          let isNewBest = false;
+          if (this.score > this.bestScore) {
+            this.bestScore = this.score;
+            this.saveBestScore(this.bestScore);
+            this.updateBestDisplays();
+            isNewBest = true;
+          }
+
+          document.getElementById('gameover-title').textContent = isVictory ? 'ARENA CONQUERED' : 'SPELL BROKEN';
+          document.getElementById('gameover-reason').textContent = reason;
+          document.getElementById('go-score').textContent = this.score;
+          document.getElementById('go-best').textContent = this.bestScore;
+          document.getElementById('go-orbs').textContent = this.orbsCollected;
+
+          const badge = document.getElementById('new-best-badge');
+          badge.classList.toggle('hidden', !(isNewBest && this.score > 0));
+
+          this.setChronoVisuals(false);
+          this.syncControlModeUI();
+
+          setTimeout(() => {
+            if (this.state === 'gameover') {
+              this.gameoverOverlay.classList.remove('overlay-hidden');
+            }
+          }, 340);
+        }
+
+        /* -------------------------------------------------------------------
+         * 2-Step Input Buffer Queue (Crisp Turn Combos, Zero Self-Reversal)
+         * ------------------------------------------------------------------- */
+        queueDirection(dirKey, fromTouch = false) {
+          if (this.state !== 'playing') return false;
+          const nextDir = DIRS[dirKey];
+          if (!nextDir) return false;
+
+          const refDir = this.inputQueue.length > 0
+            ? this.inputQueue[this.inputQueue.length - 1]
+            : this.direction;
+
+          if (nextDir.x === refDir.x && nextDir.z === refDir.z) return false;
+          if (nextDir.x === -refDir.x && nextDir.z === -refDir.z) return false;
+
+          if (this.inputQueue.length < 2) {
+            this.inputQueue.push(nextDir);
+            if (fromTouch) this.haptics.turn();
+            return true;
+          } else {
+            this.inputQueue[1] = nextDir;
+            if (fromTouch) this.haptics.turn();
+            return true;
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * Food, Special Relic Spawning & Obstacle/Ricochet Helpers
+         * ------------------------------------------------------------------- */
+        getEmptyCells() {
+          const occupied = new Set();
+          for (let i = 0; i < this.segments.length; i++) {
+            occupied.add(`${this.segments[i].x},${this.segments[i].z}`);
+          }
+          if (this.wallMode === 'labyrinth') {
+            for (let i = 0; i < CURSED_OBELISKS.length; i++) {
+              occupied.add(`${CURSED_OBELISKS[i].x},${CURSED_OBELISKS[i].z}`);
+            }
+          }
+          if (this.manaOrbGrid) {
+            occupied.add(`${this.manaOrbGrid.x},${this.manaOrbGrid.z}`);
+          }
+          if (this.activeRelic) {
+            occupied.add(`${this.activeRelic.x},${this.activeRelic.z}`);
+          }
+
+          const free = [];
+          for (let x = 0; x < GRID_SIZE; x++) {
+            for (let z = 0; z < GRID_SIZE; z++) {
+              if (!occupied.has(`${x},${z}`)) {
+                free.push({ x, z });
+              }
+            }
+          }
+          return free;
+        }
+
+        isCellCursedObelisk(x, z) {
+          if (this.wallMode !== 'labyrinth') return false;
+          for (let i = 0; i < CURSED_OBELISKS.length; i++) {
+            if (CURSED_OBELISKS[i].x === x && CURSED_OBELISKS[i].z === z) return true;
+          }
+          return false;
+        }
+
+        isCellOccupiedBySnake(x, z, limit) {
+          for (let i = 0; i < limit; i++) {
+            if (this.segments[i].x === x && this.segments[i].z === z) return true;
+          }
+          return false;
+        }
+
+        // Smart 90-degree deflection picker for Runic Ricochet perimeter
+        pickRicochetDirection(head, checkLimit) {
+          const candidates = this.direction.x !== 0
+            ? [DIRS.UP, DIRS.DOWN]
+            : [DIRS.LEFT, DIRS.RIGHT];
+
+          let bestDir = null;
+          let bestScore = -1;
+
+          for (let i = 0; i < candidates.length; i++) {
+            const dir = candidates[i];
+            const tx = head.x + dir.x;
+            const tz = head.z + dir.z;
+            if (tx < 0 || tx >= GRID_SIZE || tz < 0 || tz >= GRID_SIZE) continue;
+            if (this.isCellOccupiedBySnake(tx, tz, checkLimit)) continue;
+
+            let runway = 0;
+            for (let step = 1; step <= 6; step++) {
+              const rx = head.x + dir.x * step;
+              const rz = head.z + dir.z * step;
+              if (rx < 0 || rx >= GRID_SIZE || rz < 0 || rz >= GRID_SIZE) break;
+              if (this.isCellOccupiedBySnake(rx, rz, checkLimit)) break;
+              runway++;
+            }
+
+            let orbBias = 0;
+            if (this.manaOrbGrid) {
+              const curDist = Math.abs(head.x - this.manaOrbGrid.x) + Math.abs(head.z - this.manaOrbGrid.z);
+              const newDist = Math.abs(tx - this.manaOrbGrid.x) + Math.abs(tz - this.manaOrbGrid.z);
+              if (newDist < curDist) orbBias = 0.25;
+            }
+
+            const score = runway + orbBias;
+            if (score > bestScore) {
+              bestScore = score;
+              bestDir = dir;
+            }
+          }
+
+          return bestDir;
+        }
+
+        spawnManaOrb() {
+          this.manaOrbGrid = null;
+          const free = this.getEmptyCells();
+          if (free.length === 0) {
+            this.triggerGameOver('Your Arcane Serpent fills the entire enchanted Sanctum!', true);
+            return;
+          }
+          this.manaOrbGrid = free[Math.floor(Math.random() * free.length)];
+        }
+
+        maybeSpawnRelic() {
+          if (this.activeRelic || this.orbsSinceRelic < 4) return;
+          const free = this.getEmptyCells();
+          if (free.length < 2) return;
+
+          this.orbsSinceRelic = 0;
+          const pick = free[Math.floor(Math.random() * free.length)];
+          const type = Math.random() < 0.56 ? 'phoenix' : 'chrono';
+
+          this.activeRelic = {
+            type,
+            x: pick.x,
+            z: pick.z,
+            remaining: RELIC_LIFETIME,
+            maxTime: RELIC_LIFETIME
+          };
+
+          const isPhoenix = type === 'phoenix';
+          this.phoenixGroup.visible = isPhoenix;
+          this.chronoGroup.visible = !isPhoenix;
+          this.relicLight.color.setHex(isPhoenix ? 0xff5a26 : 0xb66bff);
+          this.relicFloorRing.material.color.setHex(isPhoenix ? 0xff7733 : 0xc07dff);
+
+          const wp = this.gridToWorld(pick.x, pick.z, 0);
+          this.relicContainer.position.copy(wp);
+          this.relicContainer.visible = true;
+
+          this.spawnBurst(
+            wp,
+            isPhoenix ? [0xff5e3a, 0xffd166] : [0xb66bff, 0x5cecff],
+            14,
+            3.2,
+            2.4
+          );
+          this.updateBuffHud();
+        }
+
+        /* -------------------------------------------------------------------
+         * Discrete Snake Step Simulation
+         * ------------------------------------------------------------------- */
+        getCurrentStepInterval() {
+          const cfg = DIFFICULTIES[this.difficulty];
+          let interval = Math.max(cfg.minInterval, cfg.baseInterval - this.orbsCollected * cfg.rampPerOrb);
+          if (this.chronoRemaining > 0) {
+            interval *= CHRONO_SLOW_FACTOR;
+          }
+          return interval;
+        }
+
+        stepSnake() {
+          if (this.inputQueue.length > 0) {
+            const next = this.inputQueue.shift();
+            if (next.x !== this.direction.x || next.z !== this.direction.z) {
+              this.direction = next;
+              this.audio.playTurn();
+            }
+          }
+
+          this.prevSegments = this.segments.map((s) => ({ x: s.x, z: s.z }));
+
+          const head = this.segments[0];
+          let nx = head.x + this.direction.x;
+          let nz = head.z + this.direction.z;
+
+          const willGrow = this.pendingGrowth > 0;
+          const checkLimit = willGrow ? this.segments.length : this.segments.length - 1;
+
+          // Wall Collision vs. Arcane Portal Wrap-Around vs. Runic Ricochet Bounce
+          if (nx < 0 || nx >= GRID_SIZE || nz < 0 || nz >= GRID_SIZE) {
+            if (this.wallMode === 'portal') {
+              const exitPos = this.gridToWorld(head.x, head.z, 0.25);
+              nx = (nx + GRID_SIZE) % GRID_SIZE;
+              nz = (nz + GRID_SIZE) % GRID_SIZE;
+
+              const entryPos = this.gridToWorld(nx, nz, 0.25);
+              this.spawnBurst(exitPos, [0x38e8ff, 0xa78bfa], 12, 3.0, 1.8);
+              this.spawnBurst(entryPos, [0x38e8ff, 0x7df9ff], 12, 3.0, 1.8);
+              this.audio.playPortal();
+              this.haptics.portal();
+              this.cameraShake = Math.max(this.cameraShake, 0.06);
+            } else if (this.wallMode === 'ricochet') {
+              const bounceDir = this.pickRicochetDirection(head, checkLimit);
+              if (!bounceDir) {
+                this.triggerGameOver('Trapped against the Runic Ricochet crystal barrier.');
+                return;
+              }
+              const impactPos = this.gridToWorld(
+                head.x + this.direction.x * 0.45,
+                head.z + this.direction.z * 0.45,
+                0.35
+              );
+              this.direction = bounceDir;
+              this.inputQueue = [];
+              nx = head.x + bounceDir.x;
+              nz = head.z + bounceDir.z;
+
+              this.spawnBurst(impactPos, [0x32f5b5, 0x6effc8, 0xf8de93], 16, 4.0, 2.4);
+              this.audio.playRicochet();
+              this.haptics.portal();
+              this.cameraShake = Math.max(this.cameraShake, 0.09);
+            } else {
+              this.triggerGameOver('Shattered against the obsidian stone wall.');
+              return;
+            }
+          }
+
+          // Cursed Obelisk Pillar Collision Check
+          if (this.isCellCursedObelisk(nx, nz)) {
+            this.triggerGameOver('Shattered against a cursed crimson obelisk.');
+            return;
+          }
+
+          // Self-Collision Check
+          if (this.isCellOccupiedBySnake(nx, nz, checkLimit)) {
+            this.triggerGameOver('Tangled within your own luminous arcane coils.');
+            return;
+          }
+
+          // Move Serpent
+          this.segments.unshift({ x: nx, z: nz });
+          if (this.pendingGrowth > 0) {
+            this.pendingGrowth--;
+            const lastPrev = this.prevSegments[this.prevSegments.length - 1];
+            this.prevSegments.push({ x: lastPrev.x, z: lastPrev.z });
+          } else {
+            this.segments.pop();
+          }
+
+          // Mana Orb Collection (+15 in Cursed Obelisks mode, +10 otherwise)
+          if (this.manaOrbGrid && nx === this.manaOrbGrid.x && nz === this.manaOrbGrid.z) {
+            const orbWorld = this.gridToWorld(nx, nz, 0.3);
+            const orbPoints = this.wallMode === 'labyrinth' ? 15 : 10;
+            this.score += orbPoints;
+            this.orbsCollected++;
+            this.orbsSinceRelic++;
+            this.pendingGrowth += 1;
+
+            this.audio.playManaOrb();
+            this.haptics.manaOrb();
+            this.spawnBurst(orbWorld, [0x38e8ff, 0xf8de93, 0x32f5b5], 24, 4.8, 3.4);
+            this.spawnScorePopup(
+              orbWorld,
+              `+${orbPoints}`,
+              this.wallMode === 'labyrinth' ? '#fda4af' : '#7df9ff'
+            );
+
+            this.spawnManaOrb();
+            this.maybeSpawnRelic();
+            this.updateHudStats();
+          }
+
+          // Special Relic Collection
+          if (this.activeRelic && nx === this.activeRelic.x && nz === this.activeRelic.z) {
+            const relicWorld = this.gridToWorld(nx, nz, 0.3);
+            this.haptics.relic();
+
+            if (this.activeRelic.type === 'phoenix') {
+              this.score += 30;
+              this.pendingGrowth += 1;
+              this.audio.playPhoenixEmber();
+              this.spawnBurst(relicWorld, [0xff5e3a, 0xffa62b, 0xfff0a3], 36, 6.2, 4.6);
+              this.spawnScorePopup(relicWorld, '+30 PHOENIX!', '#ff9666');
+              this.cameraShake = Math.max(this.cameraShake, 0.18);
+            } else {
+              this.score += 20;
+              this.chronoRemaining = CHRONO_DURATION;
+              this.audio.playChronoCrystal();
+              this.spawnBurst(relicWorld, [0xc982ff, 0x5cecff, 0xffffff], 30, 5.2, 3.8);
+              this.spawnScorePopup(relicWorld, 'CHRONO SLOW!', '#d8a6ff');
+              this.setChronoVisuals(true);
+            }
+
+            this.activeRelic = null;
+            this.relicContainer.visible = false;
+            this.updateHudStats();
+            this.updateBuffHud();
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * HUD & Buff Visual Updates
+         * ------------------------------------------------------------------- */
+        updateHudStats() {
+          this.hudScore.textContent = this.score;
+          this.hudLength.textContent = this.segments.length;
+          if (this.score > this.bestScore) {
+            this.hudBest.textContent = this.score;
+          }
+        }
+
+        setChronoVisuals(active) {
+          if (active) {
+            this.vignetteEl.classList.add('chrono-active');
+            this.headLight.color.setHex(0xc47dff);
+            this.headFloorRing.material.color.setHex(0xc47dff);
+            this.serpentScaleMat.emissive.setHex(0x2d1259);
+          } else {
+            this.vignetteEl.classList.remove('chrono-active');
+            this.headLight.color.setHex(0x2be8a8);
+            this.headFloorRing.material.color.setHex(0x32f5b5);
+            this.serpentScaleMat.emissive.setHex(0x073b27);
+          }
+        }
+
+        updateBuffHud() {
+          if (this.chronoRemaining > 0 && this.state === 'playing') {
+            this.chronoBuffPill.classList.remove('hidden');
+            this.chronoTimeText.textContent = `${this.chronoRemaining.toFixed(1)}s`;
+            this.chronoBarFill.style.width = `${Math.max(0, (this.chronoRemaining / CHRONO_DURATION) * 100)}%`;
+          } else {
+            this.chronoBuffPill.classList.add('hidden');
+          }
+
+          if (this.activeRelic && this.state === 'playing') {
+            this.relicAlertPill.classList.remove('hidden');
+            const isPhoenix = this.activeRelic.type === 'phoenix';
+            this.relicNameText.textContent = isPhoenix ? 'Phoenix Ember' : 'Chrono Crystal';
+            this.relicNameText.className = isPhoenix ? 'text-orange-200' : 'text-purple-200';
+            this.relicDot.className = `inline-flex h-2 w-2 rounded-full pulse-rune ${isPhoenix ? 'bg-orange-400' : 'bg-purple-400'}`;
+            this.relicBarFill.className = `h-full rounded-full transition-all duration-75 ${isPhoenix ? 'bg-gradient-to-r from-orange-500 to-amber-300' : 'bg-gradient-to-r from-purple-500 to-cyan-300'}`;
+            this.relicTimerText.textContent = `${Math.ceil(this.activeRelic.remaining)}s`;
+            this.relicBarFill.style.width = `${Math.max(0, (this.activeRelic.remaining / this.activeRelic.maxTime) * 100)}%`;
+          } else {
+            this.relicAlertPill.classList.add('hidden');
+          }
+        }
+
+        syncPauseIcon() {
+          const isPaused = this.state === 'paused';
+          document.getElementById('icon-pause').classList.toggle('hidden', isPaused);
+          document.getElementById('icon-play').classList.toggle('hidden', !isPaused);
+        }
+
+        /* -------------------------------------------------------------------
+         * Smooth Serpent Visual Interpolation
+         * ------------------------------------------------------------------- */
+        interpolateAxis(prevVal, currVal, alpha) {
+          const diff = currVal - prevVal;
+          if (Math.abs(diff) <= 1) {
+            return prevVal + diff * alpha;
+          }
+          if (diff > 1) {
+            return alpha < 0.5 ? prevVal - alpha : currVal + (1 - alpha);
+          } else {
+            return alpha < 0.5 ? prevVal + alpha : currVal - (1 - alpha);
+          }
+        }
+
+        lerpAngle(a, b, t) {
+          let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+          if (diff < -Math.PI) diff += Math.PI * 2;
+          return a + diff * t;
+        }
+
+        renderSerpentVisuals(alpha, dt = 0.016) {
+          const count = this.segments.length;
+          if (count === 0) return;
+
+          const bodyNeeded = Math.max(0, count - 1);
+          this.ensureBodyPoolSize(bodyNeeded);
+
+          for (let i = bodyNeeded; i < this.bodySegmentPool.length; i++) {
+            this.bodySegmentPool[i].visible = false;
+          }
+
+          const currHead = this.segments[0];
+          const prevHead = this.prevSegments[0] || currHead;
+          const hx = this.interpolateAxis(prevHead.x, currHead.x, alpha);
+          const hz = this.interpolateAxis(prevHead.z, currHead.z, alpha);
+
+          this.headWorldPos.set(hx - HALF_BOARD, 0, hz - HALF_BOARD);
+          this.headGroup.position.copy(this.headWorldPos);
+
+          this.currentHeadYaw = this.lerpAngle(this.currentHeadYaw, this.direction.angle, Math.min(1, dt * 18));
+          this.headGroup.rotation.y = this.currentHeadYaw;
+
+          const headBob = Math.sin(this.elapsedTime * 5.2) * 0.035;
+          this.headGroup.position.y = headBob;
+          const tongueFlick = Math.sin(this.elapsedTime * 8.5) > 0.72 ? 1 : 0.01;
+          this.tongueGroup.scale.set(1, 1, tongueFlick);
+
+          this.headFloorRing.rotation.z = this.elapsedTime * 1.6;
+          this.headFloorRing.position.y = 0.03 - headBob;
+
+          for (let i = 1; i < count; i++) {
+            const segMesh = this.bodySegmentPool[i - 1];
+            const curr = this.segments[i];
+            const prev = this.prevSegments[i] || curr;
+
+            const sx = this.interpolateAxis(prev.x, curr.x, alpha);
+            const sz = this.interpolateAxis(prev.z, curr.z, alpha);
+
+            const aheadCurr = this.segments[i - 1];
+            const aheadPrev = this.prevSegments[i - 1] || aheadCurr;
+            const ax = this.interpolateAxis(aheadPrev.x, aheadCurr.x, alpha);
+            const az = this.interpolateAxis(aheadPrev.z, aheadCurr.z, alpha);
+
+            const dx = ax - sx;
+            const dz = az - sz;
+            let yaw = this.currentHeadYaw;
+            if (Math.abs(dx) < 2 && Math.abs(dz) < 2 && (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001)) {
+              yaw = Math.atan2(dx, dz);
+            }
+
+            const waveAmp = 0.045 * Math.min(1, i / 3);
+            const wave = Math.sin(this.elapsedTime * 7.5 - i * 0.72) * waveAmp;
+            const perpX = Math.cos(yaw) * wave;
+            const perpZ = -Math.sin(yaw) * wave;
+
+            const distFromTail = count - 1 - i;
+            let scale = 1.0 - Math.min(0.14, i * 0.004);
+            if (distFromTail < 4) {
+              scale *= 0.44 + (distFromTail / 4) * 0.56;
+            }
+
+            segMesh.position.set(
+              sx - HALF_BOARD + perpX,
+              0.34 * scale + Math.sin(this.elapsedTime * 5.2 - i * 0.5) * 0.015,
+              sz - HALF_BOARD + perpZ
+            );
+            segMesh.rotation.y = yaw;
+            segMesh.scale.setScalar(scale);
+            segMesh.visible = true;
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * Portrait-Aware Responsive Camera Modes, Orbit & Pinch Zoom
+         * ------------------------------------------------------------------- */
+        cycleCameraMode() {
+          this.cameraModeIndex = (this.cameraModeIndex + 1) % CAMERA_MODES.length;
+          this.userOrbitYaw = 0;
+          this.userOrbitPitch = 0;
+          this.userZoomOffset = 0;
+
+          const mode = CAMERA_MODES[this.cameraModeIndex];
+          this.cameraLabel.textContent = mode.short;
+          this.audio.playUiClick();
+          this.haptics.turn();
+          this.showToast(`Camera: ${mode.name}`);
+        }
+
+        updateCamera(dt) {
+          const w = window.innerWidth;
+          const h = Math.max(1, window.innerHeight);
+          const aspect = w / h;
+          const isPortrait = aspect < 0.92;
+          const deckVisible = this.isTouchDeckActiveOnScreen();
+
+          const portraitFactor = isPortrait
+            ? Math.min(1.82, 1.08 / Math.max(0.46, aspect))
+            : 1.0;
+
+          const portraitZShift = (isPortrait && deckVisible) ? 3.9 : (isPortrait ? 0.6 : 0.0);
+
+          if (this.state === 'title') {
+            const orbitAngle = this.elapsedTime * 0.16;
+            const radius = 21.8 * portraitFactor;
+            this.cameraTargetPos.set(
+              Math.sin(orbitAngle) * radius,
+              15.5 * portraitFactor,
+              Math.cos(orbitAngle) * radius
+            );
+            this.cameraLookTarget.set(0, 0.2, 0);
+          } else {
+            const mode = CAMERA_MODES[this.cameraModeIndex].id;
+
+            if (mode === 'isometric') {
+              const baseRadius = (23.2 + this.userZoomOffset) * portraitFactor;
+              const yaw = this.userOrbitYaw;
+              const baseElev = (isPortrait && deckVisible) ? 0.88 : 0.76;
+              const elev = THREE.MathUtils.clamp(baseElev + this.userOrbitPitch, 0.40, 1.32);
+
+              const horiz = Math.cos(elev) * baseRadius;
+              this.cameraTargetPos.set(
+                Math.sin(yaw) * horiz,
+                Math.sin(elev) * baseRadius,
+                Math.cos(yaw) * horiz + 1.1 + portraitZShift * 0.85
+              );
+              this.cameraLookTarget.set(0, -0.3, 0.35 + portraitZShift);
+            } else if (mode === 'overhead') {
+              const height = (25.2 + this.userZoomOffset) * portraitFactor;
+              const yaw = this.userOrbitYaw * 0.4;
+              this.cameraTargetPos.set(
+                Math.sin(yaw) * 3.8,
+                height,
+                Math.cos(yaw) * 3.8 + 0.4 + portraitZShift
+              );
+              this.cameraLookTarget.set(0, 0, 0.2 + portraitZShift);
+            } else {
+              const hx = this.headWorldPos.x;
+              const hz = this.headWorldPos.z;
+              const leadX = this.direction.x * 1.4;
+              const leadZ = this.direction.z * 1.4;
+              const chaseLift = (isPortrait && deckVisible) ? 1.8 : 0.0;
+
+              this.cameraTargetPos.set(
+                hx * 0.72 + leadX * 0.45 + Math.sin(this.userOrbitYaw) * 4,
+                (10.8 + this.userZoomOffset * 0.5) * portraitFactor + chaseLift,
+                hz * 0.72 + (10.5 + this.userZoomOffset * 0.5) * portraitFactor + portraitZShift * 0.55
+              );
+              this.cameraLookTarget.set(
+                hx * 0.85 + leadX * 0.75,
+                0.25,
+                hz * 0.85 + leadZ * 0.75 + portraitZShift * 0.45
+              );
+            }
+          }
+
+          const smooth = 1 - Math.exp(-dt * 5.8);
+          this.camera.position.lerp(this.cameraTargetPos, smooth);
+          this.currentLookAt.lerp(this.cameraLookTarget, smooth);
+
+          if (this.cameraShake > 0.002) {
+            const shakeMag = this.cameraShake * this.cameraShake * 0.9;
+            this.camera.position.x += (Math.random() - 0.5) * shakeMag;
+            this.camera.position.y += (Math.random() - 0.5) * shakeMag;
+            this.camera.position.z += (Math.random() - 0.5) * shakeMag;
+            this.cameraShake = Math.max(0, this.cameraShake - dt * 2.1);
+          }
+
+          this.camera.lookAt(this.currentLookAt);
+        }
+
+        /* -------------------------------------------------------------------
+         * Environmental, Mana Orb & Collectible Animations
+         * ------------------------------------------------------------------- */
+        updateEnvironment(dt) {
+          const t = this.elapsedTime;
+          const timeScale = this.chronoRemaining > 0 && this.state === 'playing' ? 0.45 : 1.0;
+
+          // Flickering Corner Braziers
+          for (let i = 0; i < this.braziers.length; i++) {
+            const b = this.braziers[i];
+            const flicker =
+              Math.sin(t * 11.5 + b.seed) * 0.14 +
+              Math.sin(t * 23.1 + b.seed * 1.7) * 0.08 +
+              Math.cos(t * 6.3 + b.seed) * 0.06;
+
+            b.light.intensity = 1.85 + flicker * 2.1;
+            b.outerFlame.scale.set(1 + flicker * 0.35, 1 + flicker * 0.65, 1 + flicker * 0.35);
+            b.outerFlame.rotation.y = t * 2.4 + b.seed;
+            b.innerFlame.scale.set(1 - flicker * 0.25, 1 + flicker * 0.45, 1 - flicker * 0.25);
+            b.halo.material.opacity = 0.48 + flicker * 0.32;
+          }
+
+          // Rising Brazier Fire Sparks
+          for (let i = 0; i < this.brazierSparks.length; i++) {
+            const sp = this.brazierSparks[i];
+            const cycle = (t * sp.speed * timeScale + sp.phase) % 1;
+            const angle = sp.phase * 3 + cycle * 4.5;
+            sp.mesh.position.set(
+              Math.cos(angle) * sp.radius * (1 + cycle),
+              2.05 + cycle * 1.85,
+              Math.sin(angle) * sp.radius * (1 + cycle)
+            );
+            const s = (1 - cycle) * 1.1;
+            sp.mesh.scale.setScalar(Math.max(0.01, s));
+          }
+
+          // Drifting Ambient Mana Dust
+          if (this.ambientDust) {
+            const posAttr = this.ambientDust.geometry.attributes.position;
+            const arr = posAttr.array;
+            for (let i = 0; i < this.dustMeta.length; i++) {
+              const meta = this.dustMeta[i];
+              const idx = i * 3;
+              const x = arr[idx];
+              const z = arr[idx + 2];
+              const rot = meta.orbitSpeed * dt * timeScale;
+              const cosR = Math.cos(rot);
+              const sinR = Math.sin(rot);
+              arr[idx] = x * cosR - z * sinR;
+              arr[idx + 2] = x * sinR + z * cosR;
+              arr[idx + 1] += meta.speedY * dt * timeScale;
+              if (arr[idx + 1] > 9.0) {
+                arr[idx + 1] = -0.8;
+              }
+            }
+            posAttr.needsUpdate = true;
+          }
+
+          if (this.underRing) {
+            this.underRing.rotation.z = t * 0.18 * timeScale;
+          }
+          if (this.portalMat && this.wallMode === 'portal') {
+            this.portalMat.opacity = 0.16 + Math.sin(t * 3.8) * 0.055;
+          }
+          if (this.ricochetBeamMat && this.wallMode === 'ricochet') {
+            this.ricochetBeamMat.opacity = 0.32 + Math.sin(t * 4.6) * 0.12;
+          }
+          if (this.wallMode === 'labyrinth') {
+            for (let i = 0; i < this.obeliskCrystals.length; i++) {
+              const ob = this.obeliskCrystals[i];
+              ob.mesh.position.y = 1.66 + Math.sin(t * 3.2 + ob.phase) * 0.11;
+              ob.mesh.rotation.y = t * 1.9 + ob.phase;
+              ob.ring.material.opacity = 0.48 + Math.sin(t * 3.5 + ob.phase) * 0.2;
+            }
+          }
+
+          // Standard Mana Orb Floating & Rotating Animation
+          if (this.manaOrbGrid) {
+            this.manaOrbGroup.visible = true;
+            const orbPos = this.gridToWorld(
+              this.manaOrbGrid.x,
+              this.manaOrbGrid.z,
+              0.56 + Math.sin(t * 3.8) * 0.11
+            );
+            this.manaOrbGroup.position.copy(orbPos);
+            this.manaOrbCore.rotation.y = t * 2.1;
+            this.manaOrbCore.rotation.x = t * 1.25;
+            this.manaRing1.rotation.x = t * 2.3;
+            this.manaRing1.rotation.y = t * 1.4;
+            this.manaRing2.rotation.y = -t * 1.9;
+            this.manaRing2.rotation.z = t * 1.6;
+            for (let i = 0; i < this.manaSparkles.length; i++) {
+              const ang = t * 3.2 + (i * Math.PI * 2) / 3;
+              this.manaSparkles[i].position.set(
+                Math.cos(ang) * 0.46,
+                Math.sin(t * 4.5 + i * 2) * 0.16,
+                Math.sin(ang) * 0.46
+              );
+              this.manaSparkles[i].rotation.y = t * 5;
+            }
+          } else {
+            this.manaOrbGroup.visible = false;
+          }
+
+          // Active Special Relic Animation
+          if (this.activeRelic && this.relicContainer.visible) {
+            const bobY = 0.64 + Math.sin(t * 4.4) * 0.13;
+            const frac = Math.max(0, this.activeRelic.remaining / this.activeRelic.maxTime);
+            const urgentPulse = this.activeRelic.remaining < 2.5 ? 0.72 + Math.sin(t * 18) * 0.28 : 1.0;
+
+            if (this.activeRelic.type === 'phoenix') {
+              this.phoenixGroup.position.y = bobY;
+              this.phoenixGroup.rotation.y = t * 2.8;
+              this.phoenixGroup.scale.setScalar(urgentPulse);
+              for (let i = 0; i < this.phoenixShards.length; i++) {
+                const a = t * 4.2 + (i * Math.PI) / 2;
+                this.phoenixShards[i].position.set(
+                  Math.cos(a) * 0.45,
+                  Math.sin(t * 5 + i) * 0.16,
+                  Math.sin(a) * 0.45
+                );
+                this.phoenixShards[i].rotation.z = a;
+              }
+            } else {
+              this.chronoGroup.position.y = bobY;
+              this.chronoGroup.rotation.y = -t * 2.0;
+              this.chronoGroup.scale.setScalar(urgentPulse);
+              this.chronoRing.rotation.x = Math.PI * 0.35 + Math.sin(t * 2) * 0.3;
+              this.chronoRing.rotation.y = t * 2.6;
+            }
+
+            const ringScale = 0.45 + frac * 0.75;
+            this.relicFloorRing.scale.setScalar(ringScale);
+            this.relicFloorRing.material.opacity = 0.25 + frac * 0.58;
+            this.relicLight.intensity = 2.0 * urgentPulse;
+          }
+        }
+
+        /* -------------------------------------------------------------------
+         * Main 60 FPS Animation Loop
+         * ------------------------------------------------------------------- */
+        animate() {
+          requestAnimationFrame(() => this.animate());
+
+          const rawDt = this.clock.getDelta();
+          const dt = Math.min(rawDt, 0.05);
+          this.elapsedTime += dt;
+
+          if (this.state === 'playing') {
+            if (this.chronoRemaining > 0) {
+              this.chronoRemaining = Math.max(0, this.chronoRemaining - dt);
+              if (this.chronoRemaining === 0) {
+                this.setChronoVisuals(false);
+                this.audio.stopChronoHum();
+              }
+              this.updateBuffHud();
+            }
+
+            if (this.activeRelic) {
+              this.activeRelic.remaining -= dt;
+              if (this.activeRelic.remaining <= 0) {
+                this.activeRelic = null;
+                this.relicContainer.visible = false;
+              }
+              this.updateBuffHud();
+            }
+
+            const stepInterval = this.getCurrentStepInterval();
+            this.moveAccumulator += dt;
+            while (this.moveAccumulator >= stepInterval && this.state === 'playing') {
+              this.moveAccumulator -= stepInterval;
+              this.stepSnake();
+            }
+
+            const alpha = this.state === 'playing'
+              ? Math.min(1, this.moveAccumulator / this.getCurrentStepInterval())
+              : 1;
+            this.renderSerpentVisuals(alpha, dt);
+          } else {
+            this.renderSerpentVisuals(1, dt);
+          }
+
+          this.updateEnvironment(dt);
+          this.updateParticles(dt);
+          this.updateCamera(dt);
+          this.swipeTrail.updateAndDraw(dt);
+
+          this.renderer.render(this.scene, this.camera);
+        }
+
+        /* -------------------------------------------------------------------
+         * Mode A: Arcane D-Pad with Seamless Slide-Across-Buttons Support
+         * ------------------------------------------------------------------- */
+        bindDpadControls() {
+          const dpadButtons = Array.from(this.dpadPad.querySelectorAll('.dpad-btn'));
+          let activeTouchId = null;
+          let activeDir = null;
+          let isMouseDownOnDpad = false;
+
+          const setVisualPressed = (dir) => {
+            dpadButtons.forEach((b) => {
+              b.classList.toggle('pressed', b.getAttribute('data-dir') === dir);
+            });
+          };
+
+          const resolveDirAtPoint = (clientX, clientY) => {
+            const hitEl = document.elementFromPoint(clientX, clientY);
+            const btn = hitEl ? hitEl.closest('.dpad-btn') : null;
+            if (btn) {
+              return btn.getAttribute('data-dir');
+            }
+            const rect = this.dpadPad.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const dx = clientX - cx;
+            const dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 18 || dist > rect.width * 0.72) return null;
+            if (Math.abs(dx) > Math.abs(dy)) {
+              return dx > 0 ? 'RIGHT' : 'LEFT';
+            }
+            return dy > 0 ? 'DOWN' : 'UP';
+          };
+
+          const handleDpadPoint = (clientX, clientY) => {
+            const dir = resolveDirAtPoint(clientX, clientY);
+            if (dir && dir !== activeDir) {
+              activeDir = dir;
+              setVisualPressed(dir);
+              this.queueDirection(dir, true);
+            } else if (dir) {
+              setVisualPressed(dir);
+            }
+          };
+
+          this.dpadContainer.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.audio.unlock();
+            if (activeTouchId === null && e.changedTouches.length > 0) {
+              const t = e.changedTouches[0];
+              activeTouchId = t.identifier;
+              activeDir = null;
+              handleDpadPoint(t.clientX, t.clientY);
+            }
+          }, { passive: false });
+
+          this.dpadContainer.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              const t = e.changedTouches[i];
+              if (t.identifier === activeTouchId) {
+                handleDpadPoint(t.clientX, t.clientY);
+                break;
+              }
+            }
+          }, { passive: false });
+
+          const endDpadTouch = (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              if (e.changedTouches[i].identifier === activeTouchId) {
+                activeTouchId = null;
+                activeDir = null;
+                setVisualPressed(null);
+                break;
+              }
+            }
+          };
+          this.dpadContainer.addEventListener('touchend', endDpadTouch, { passive: true });
+          this.dpadContainer.addEventListener('touchcancel', endDpadTouch, { passive: true });
+
+          this.dpadContainer.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.audio.unlock();
+            isMouseDownOnDpad = true;
+            activeDir = null;
+            handleDpadPoint(e.clientX, e.clientY);
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!isMouseDownOnDpad) return;
+            handleDpadPoint(e.clientX, e.clientY);
+          });
+
+          window.addEventListener('mouseup', () => {
+            if (!isMouseDownOnDpad) return;
+            isMouseDownOnDpad = false;
+            activeDir = null;
+            setVisualPressed(null);
+          });
+        }
+
+        /* -------------------------------------------------------------------
+         * Mode B: Virtual Arcane Joystick (Analog Tracking + 4-Way Snap)
+         * ------------------------------------------------------------------- */
+        bindJoystickControls() {
+          const runes = Array.from(this.joystickContainer.querySelectorAll('[data-joy-rune]'));
+          const maxRadius = 46;
+          const deadzone = 15;
+          let activeTouchId = null;
+          let isMouseDown = false;
+          let lastSnappedDir = null;
+
+          const setRuneHighlight = (dir) => {
+            runes.forEach((r) => {
+              r.classList.toggle('active', r.getAttribute('data-joy-rune') === dir);
+            });
+          };
+
+          const updateStick = (clientX, clientY) => {
+            const rect = this.joystickContainer.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxRadius) {
+              dx = (dx / dist) * maxRadius;
+              dy = (dy / dist) * maxRadius;
+            }
+
+            this.joystickNub.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0px)`;
+            this.joystickNub.classList.add('engaged');
+
+            if (dist >= deadzone) {
+              const snappedDir = Math.abs(dx) > Math.abs(dy)
+                ? (dx > 0 ? 'RIGHT' : 'LEFT')
+                : (dy > 0 ? 'DOWN' : 'UP');
+
+              setRuneHighlight(snappedDir);
+              if (snappedDir !== lastSnappedDir) {
+                lastSnappedDir = snappedDir;
+                this.queueDirection(snappedDir, true);
+              }
+            } else {
+              lastSnappedDir = null;
+              setRuneHighlight(null);
+            }
+          };
+
+          const resetStick = () => {
+            activeTouchId = null;
+            isMouseDown = false;
+            lastSnappedDir = null;
+            this.joystickNub.style.transform = 'translate3d(0px, 0px, 0px)';
+            this.joystickNub.classList.remove('engaged');
+            setRuneHighlight(null);
+          };
+
+          this.joystickContainer.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.audio.unlock();
+            if (activeTouchId === null && e.changedTouches.length > 0) {
+              const t = e.changedTouches[0];
+              activeTouchId = t.identifier;
+              updateStick(t.clientX, t.clientY);
+            }
+          }, { passive: false });
+
+          this.joystickContainer.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              const t = e.changedTouches[i];
+              if (t.identifier === activeTouchId) {
+                updateStick(t.clientX, t.clientY);
+                break;
+              }
+            }
+          }, { passive: false });
+
+          const endJoyTouch = (e) => {
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              if (e.changedTouches[i].identifier === activeTouchId) {
+                resetStick();
+                break;
+              }
+            }
+          };
+          this.joystickContainer.addEventListener('touchend', endJoyTouch, { passive: true });
+          this.joystickContainer.addEventListener('touchcancel', endJoyTouch, { passive: true });
+
+          this.joystickContainer.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.audio.unlock();
+            isMouseDown = true;
+            updateStick(e.clientX, e.clientY);
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!isMouseDown) return;
+            updateStick(e.clientX, e.clientY);
+          });
+
+          window.addEventListener('mouseup', () => {
+            if (!isMouseDown) return;
+            resetStick();
+          });
+        }
+
+        /* -------------------------------------------------------------------
+         * Mode C & Always-Active Canvas Gestures:
+         * - 1-Finger Continuous Swipe Anywhere (~22px threshold + 2D Glow Trail)
+         * - 2-Finger Drag Camera Orbit & Pinch Zoom
+         * ------------------------------------------------------------------- */
+        bindCanvasTouchGestures(canvasEl) {
+          let swipeTouchId = null;
+          let anchorX = 0;
+          let anchorY = 0;
+          let twoFingerActive = false;
+          let prevMidX = 0;
+          let prevMidY = 0;
+          let prevPinchDist = 0;
+
+          const SWIPE_THRESHOLD = 22;
+
+          canvasEl.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.audio.unlock();
+
+            if (e.touches.length === 2) {
+              twoFingerActive = true;
+              swipeTouchId = null;
+              const t0 = e.touches[0];
+              const t1 = e.touches[1];
+              prevMidX = (t0.clientX + t1.clientX) * 0.5;
+              prevMidY = (t0.clientY + t1.clientY) * 0.5;
+              prevPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+              return;
+            }
+
+            if (e.touches.length === 1 && !twoFingerActive) {
+              const t = e.touches[0];
+              swipeTouchId = t.identifier;
+              anchorX = t.clientX;
+              anchorY = t.clientY;
+              if (this.state === 'playing') {
+                this.swipeTrail.addPoint(t.clientX, t.clientY, false);
+              }
+            }
+          }, { passive: false });
+
+          canvasEl.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+
+            if (e.touches.length >= 2) {
+              twoFingerActive = true;
+              swipeTouchId = null;
+              const t0 = e.touches[0];
+              const t1 = e.touches[1];
+              const midX = (t0.clientX + t1.clientX) * 0.5;
+              const midY = (t0.clientY + t1.clientY) * 0.5;
+              const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+
+              if (prevPinchDist > 0) {
+                const dx = midX - prevMidX;
+                const dy = midY - prevMidY;
+                const dDist = dist - prevPinchDist;
+
+                this.userOrbitYaw = THREE.MathUtils.clamp(this.userOrbitYaw - dx * 0.006, -0.85, 0.85);
+                this.userOrbitPitch = THREE.MathUtils.clamp(this.userOrbitPitch + dy * 0.005, -0.34, 0.45);
+                this.userZoomOffset = THREE.MathUtils.clamp(this.userZoomOffset - dDist * 0.035, -6.0, 6.5);
+              }
+
+              prevMidX = midX;
+              prevMidY = midY;
+              prevPinchDist = dist;
+              return;
+            }
+
+            if (!twoFingerActive && swipeTouchId !== null && this.state === 'playing') {
+              let t = null;
+              for (let i = 0; i < e.touches.length; i++) {
+                if (e.touches[i].identifier === swipeTouchId) {
+                  t = e.touches[i];
+                  break;
+                }
+              }
+              if (!t) return;
+
+              const dx = t.clientX - anchorX;
+              const dy = t.clientY - anchorY;
+              const dist = Math.hypot(dx, dy);
+
+              this.swipeTrail.addPoint(t.clientX, t.clientY, false);
+
+              if (dist >= SWIPE_THRESHOLD) {
+                const dirKey = Math.abs(dx) > Math.abs(dy)
+                  ? (dx > 0 ? 'RIGHT' : 'LEFT')
+                  : (dy > 0 ? 'DOWN' : 'UP');
+
+                const queued = this.queueDirection(dirKey, true);
+                if (queued) {
+                  this.swipeTrail.addPoint(t.clientX, t.clientY, true);
+                }
+
+                anchorX = t.clientX;
+                anchorY = t.clientY;
+              }
+            }
+          }, { passive: false });
+
+          const handleTouchEnd = (e) => {
+            if (e.touches.length === 0) {
+              twoFingerActive = false;
+              swipeTouchId = null;
+              prevPinchDist = 0;
+            } else if (e.touches.length === 1 && twoFingerActive) {
+              prevPinchDist = 0;
+            }
+          };
+
+          canvasEl.addEventListener('touchend', handleTouchEnd, { passive: true });
+          canvasEl.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+        }
+
+        /* -------------------------------------------------------------------
+         * All Event Listeners: Audio Unlock, Resize, Keyboard, Mouse & UI
+         * ------------------------------------------------------------------- */
+        bindEvents() {
+          const unlockAudioOnce = () => {
+            this.audio.unlock();
+          };
+          window.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+          window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+          window.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
+          document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+          document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
+          const handleResize = () => {
+            const w = window.innerWidth;
+            const h = Math.max(1, window.innerHeight);
+            this.camera.aspect = w / h;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(w, h);
+            this.swipeTrail.resize();
+            this.syncControlModeUI();
+          };
+          window.addEventListener('resize', handleResize);
+          window.addEventListener('orientationchange', () => {
+            setTimeout(handleResize, 120);
+          });
+
+          const onFullscreenChange = () => {
+            this.syncFullscreenUI();
+            handleResize();
+            setTimeout(handleResize, 150);
+          };
+          document.addEventListener('fullscreenchange', onFullscreenChange);
+          document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.state === 'playing') {
+              this.togglePause();
+            }
+          });
+
+          // Desktop Keyboard Controls (WASD / Arrows + Shortcuts)
+          window.addEventListener('keydown', (e) => {
+            const key = e.key;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) {
+              e.preventDefault();
+            }
+
+            if (key === 'ArrowUp' || key === 'w' || key === 'W') {
+              this.queueDirection('UP');
+            } else if (key === 'ArrowDown' || key === 's' || key === 'S') {
+              this.queueDirection('DOWN');
+            } else if (key === 'ArrowLeft' || key === 'a' || key === 'A') {
+              this.queueDirection('LEFT');
+            } else if (key === 'ArrowRight' || key === 'd' || key === 'D') {
+              this.queueDirection('RIGHT');
+            } else if (key === ' ' || key === 'p' || key === 'P' || key === 'Escape') {
+              if (this.state === 'playing' || this.state === 'paused') {
+                this.togglePause();
+              } else if (this.state === 'gameover' && key === ' ') {
+                this.startNewGame();
+              }
+            } else if (key === 'c' || key === 'C') {
+              if (this.state !== 'title') this.cycleCameraMode();
+            } else if (key === 't' || key === 'T') {
+              if (this.state !== 'title') this.cycleTouchControlMode();
+            } else if (key === 'm' || key === 'M') {
+              this.handleSoundToggle();
+            } else if (key === 'f' || key === 'F') {
+              this.toggleFullscreen();
+            } else if (key === 'Enter') {
+              if (this.state === 'title' || this.state === 'gameover') {
+                this.startNewGame();
+              }
+            }
+          });
+
+          // Desktop Mouse Drag Orbit & Wheel Zoom on 3D Canvas
+          const canvasEl = this.renderer.domElement;
+          canvasEl.addEventListener('mousedown', (e) => {
+            this.isMouseDragging = true;
+            this.lastPointer.x = e.clientX;
+            this.lastPointer.y = e.clientY;
+          });
+
+          window.addEventListener('mouseup', () => {
+            this.isMouseDragging = false;
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!this.isMouseDragging) return;
+            const dx = e.clientX - this.lastPointer.x;
+            const dy = e.clientY - this.lastPointer.y;
+            this.lastPointer.x = e.clientX;
+            this.lastPointer.y = e.clientY;
+
+            this.userOrbitYaw = THREE.MathUtils.clamp(this.userOrbitYaw - dx * 0.0055, -0.82, 0.82);
+            this.userOrbitPitch = THREE.MathUtils.clamp(this.userOrbitPitch + dy * 0.0045, -0.32, 0.45);
+          });
+
+          canvasEl.addEventListener('wheel', (e) => {
+            if (this.state === 'title') return;
+            this.userZoomOffset = THREE.MathUtils.clamp(this.userZoomOffset + e.deltaY * 0.01, -5.5, 6.5);
+          }, { passive: true });
+
+          // Bind all 3 Touch Control Systems
+          this.bindDpadControls();
+          this.bindJoystickControls();
+          this.bindCanvasTouchGestures(canvasEl);
+
+          // Title Screen: Difficulty Chips
+          const diffDescEl = document.getElementById('difficulty-desc');
+          document.querySelectorAll('#difficulty-selector button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              this.audio.playUiClick();
+              this.haptics.turn();
+              this.difficulty = btn.getAttribute('data-difficulty');
+              document.querySelectorAll('#difficulty-selector button').forEach((b) => b.classList.remove('active'));
+              btn.classList.add('active');
+              if (diffDescEl && DIFFICULTIES[this.difficulty]) {
+                diffDescEl.textContent = DIFFICULTIES[this.difficulty].desc;
+              }
+            });
+          });
+
+          // Title Screen: Wall Mode Chips (Live 3D Preview for all 4 Perimeters)
+          const wallDescEl = document.getElementById('wall-desc');
+          document.querySelectorAll('#wall-selector button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              this.audio.playUiClick();
+              this.haptics.turn();
+              this.wallMode = btn.getAttribute('data-wall');
+              document.querySelectorAll('#wall-selector button').forEach((b) => {
+                b.classList.remove('active', 'portal-active', 'ricochet-active', 'labyrinth-active');
+              });
+              const activeClass =
+                this.wallMode === 'portal' ? 'portal-active' :
+                this.wallMode === 'ricochet' ? 'ricochet-active' :
+                this.wallMode === 'labyrinth' ? 'labyrinth-active' : 'active';
+              btn.classList.add(activeClass);
+              if (wallDescEl && WALL_MODES[this.wallMode]) {
+                wallDescEl.textContent = WALL_MODES[this.wallMode].desc;
+              }
+              this.updatePerimeterVisuals();
+            });
+          });
+
+          // Title Screen: Touch Control Mode Chips
+          document.querySelectorAll('#title-touch-selector button').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              this.audio.playUiClick();
+              this.haptics.turn();
+              this.touchMode = btn.getAttribute('data-touch');
+              this.touchControlsEnabled = true;
+              this.savePrefs();
+              this.syncControlModeUI();
+            });
+          });
+
+          // Primary Overlay & HUD Buttons
+          document.getElementById('btn-start-game').addEventListener('click', () => this.startNewGame());
+          document.getElementById('btn-resume').addEventListener('click', () => this.togglePause());
+          document.getElementById('btn-pause-restart').addEventListener('click', () => this.startNewGame());
+          document.getElementById('btn-pause-menu').addEventListener('click', () => this.returnToMenu());
+          document.getElementById('btn-cast-again').addEventListener('click', () => this.startNewGame());
+          document.getElementById('btn-go-menu').addEventListener('click', () => this.returnToMenu());
+
+          document.getElementById('btn-camera').addEventListener('click', () => this.cycleCameraMode());
+          document.getElementById('btn-touch-mode').addEventListener('click', () => this.cycleTouchControlMode());
+          document.getElementById('btn-hand-swap').addEventListener('click', () => this.swapHandedness());
+          document.getElementById('btn-haptics').addEventListener('click', () => this.toggleHaptics());
+          document.getElementById('btn-sound').addEventListener('click', () => this.handleSoundToggle());
+          document.getElementById('btn-fullscreen').addEventListener('click', () => this.toggleFullscreen());
+          document.getElementById('btn-title-fullscreen').addEventListener('click', () => this.toggleFullscreen());
+          document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
+        }
+
+        handleSoundToggle() {
+          const on = this.audio.toggle();
+          document.getElementById('icon-sound-on').classList.toggle('hidden', !on);
+          document.getElementById('icon-sound-off').classList.toggle('hidden', on);
+          this.showToast(on ? 'Arcane Audio: On' : 'Audio Muted');
+        }
+      }
+
+      /* =====================================================================
+       * 7. BOOTSTRAP ON WINDOW LOAD
+       * ===================================================================== */
+      window.onload = function () {
+        try {
+          const game = new ArcaneSerpentGame();
+          game.animate();
+        } catch (err) {
+          console.error('Failed to initialize Arcane Serpent 3D:', err);
+          const fallback = document.createElement('div');
+          fallback.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#070913;color:#f8de93;font-family:Inter,sans-serif;padding:24px;text-align:center;z-index:99;';
+          fallback.textContent = 'WebGL could not be initialized on this device. Please ensure hardware acceleration is enabled.';
+          document.body.appendChild(fallback);
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
