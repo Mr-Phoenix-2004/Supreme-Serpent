@@ -336,7 +336,7 @@
       touch-action: pan-y;
     }
 
-    /* Mode A: Arcane D-Pad (Large 62px Stone-and-Gold Buttons with Slide-Across) */
+    /* Mode A: Arcane D-Pad (Large 60px Stone-and-Gold Buttons with Slide-Across) */
     .dpad-shell {
       padding: 10px;
       border-radius: 28px;
@@ -484,7 +484,7 @@
   <div id="floating-popups" class="fixed inset-0 z-20 pointer-events-none overflow-hidden"></div>
 
   <!-- ==================== TOP HUD BAR ==================== -->
-  <header id="hud-bar" class="fixed top-0 left-0 right-0 z-25 pointer-events-none opacity-0 transition-opacity duration-300">
+  <header id="hud-bar" class="fixed top-0 left-0 right-0 z-[25] pointer-events-none opacity-0 transition-opacity duration-300">
     <div class="max-w-5xl mx-auto flex flex-col gap-2">
 
       <!-- Row 1: Score Stats + Quick Action Controls -->
@@ -638,7 +638,7 @@
   </header>
 
   <!-- Subtle Toast Notification -->
-  <div id="toast-banner" class="fixed left-1/2 -translate-x-1/2 z-35 pointer-events-none opacity-0 translate-y-[-6px]">
+  <div id="toast-banner" class="fixed left-1/2 -translate-x-1/2 z-[35] pointer-events-none opacity-0 translate-y-[-6px]">
     <div class="arcane-pill rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium text-amber-100 tracking-wide flex items-center gap-2 whitespace-nowrap">
       <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
       <span id="toast-text">Wizard Isometric</span>
@@ -646,7 +646,7 @@
   </div>
 
   <!-- ==================== BOTTOM CONTEXTUAL HINT BAR ==================== -->
-  <div id="bottom-hints" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-15 pointer-events-none hidden items-center gap-2.5 px-3.5 py-1.5 rounded-full arcane-pill text-[11px] text-slate-300/90 opacity-0 transition-opacity duration-300 whitespace-nowrap"
+  <div id="bottom-hints" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-[15] pointer-events-none hidden items-center gap-2.5 px-3.5 py-1.5 rounded-full arcane-pill text-[11px] text-slate-300/90 opacity-0 transition-opacity duration-300 whitespace-nowrap"
        style="bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));">
     <span id="bottom-hint-text"></span>
   </div>
@@ -736,7 +736,7 @@
         </svg>
       </div>
 
-      <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-amber-300/80 font-semibold">Enchanted Sanctum • Touch &amp; 3D</p>
+      <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-amber-300/80 font-semibold">Enchanted Sanctum &bull; Touch &amp; 3D</p>
       <h1 class="font-arcane text-2xl sm:text-4xl font-extrabold gold-text tracking-wide leading-tight mt-0.5">
         ARCANE SERPENT 3D
       </h1>
@@ -842,7 +842,7 @@
       <!-- High Score & Device-Tailored Hint Footer -->
       <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
         <span>Best: <strong id="title-best-score" class="text-amber-300 font-arcane text-sm">0</strong></span>
-        <span>•</span>
+        <span>&bull;</span>
         <span id="title-control-hint">Touch Controls + Swipe Ready</span>
       </div>
     </div>
@@ -875,7 +875,7 @@
       <div class="absolute top-0 left-1/2 -translate-x-1/2 w-2/3 h-px bg-gradient-to-r from-transparent via-amber-400/75 to-transparent"></div>
 
       <div id="new-best-badge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-bold uppercase tracking-widest mb-2">
-        <span>★</span> New Sanctum Record <span>★</span>
+        <span>&#9733;</span> New Sanctum Record <span>&#9733;</span>
       </div>
 
       <h2 id="gameover-title" class="font-arcane text-2xl sm:text-4xl font-extrabold gold-text">SPELL BROKEN</h2>
@@ -967,7 +967,7 @@
       const WALL_MODES = {
         classic:   { label: 'Classic Walls',   desc: 'Solid stone border walls' },
         portal:    { label: 'Arcane Portals',  desc: 'Wrap seamlessly across edges' },
-        ricochet:  { label: 'Runic Ricochet',  desc: 'Deflect 90° off emerald barriers' },
+        ricochet:  { label: 'Runic Ricochet',  desc: 'Deflect 90\u00B0 off emerald barriers' },
         labyrinth: { label: 'Cursed Obelisks', desc: '4 inner rune pillars (+15/orb)' }
       };
 
@@ -2674,12 +2674,12 @@
 
           if (this.state === 'playing') {
             if (!showDeck && IS_TOUCH_DEVICE) {
-              this.bottomHintText.innerHTML = '<strong class="text-cyan-200">Swipe Anywhere</strong> Steer • <strong class="text-amber-200">2-Finger</strong> Orbit / Pinch';
+              this.bottomHintText.innerHTML = '<strong class="text-cyan-200">Swipe Anywhere</strong> Steer \u2022 <strong class="text-amber-200">2-Finger</strong> Orbit / Pinch';
               this.bottomHints.classList.remove('hidden');
               this.bottomHints.classList.add('flex');
               this.bottomHints.style.opacity = '0.88';
             } else if (!IS_TOUCH_DEVICE && !showDeck) {
-              this.bottomHintText.innerHTML = '<strong class="text-amber-200">WASD / Arrows</strong> Move • <strong class="text-amber-200">C</strong> Camera • <strong class="text-amber-200">Space</strong> Pause • <strong class="text-amber-200">Drag</strong> Orbit';
+              this.bottomHintText.innerHTML = '<strong class="text-amber-200">WASD / Arrows</strong> Move \u2022 <strong class="text-amber-200">C</strong> Camera \u2022 <strong class="text-amber-200">Space</strong> Pause \u2022 <strong class="text-amber-200">Drag</strong> Orbit';
               this.bottomHints.classList.remove('hidden');
               this.bottomHints.classList.add('flex');
               this.bottomHints.style.opacity = '0.85';
@@ -4254,18 +4254,29 @@
       /* =====================================================================
        * 7. BOOTSTRAP ON WINDOW LOAD
        * ===================================================================== */
-      window.onload = function () {
+      let booted = false;
+      function bootArcaneSerpent() {
+        if (booted) return;
+        booted = true;
         try {
+          if (typeof THREE === 'undefined') {
+            throw new Error('Three.js library failed to load.');
+          }
           const game = new ArcaneSerpentGame();
           game.animate();
         } catch (err) {
           console.error('Failed to initialize Arcane Serpent 3D:', err);
           const fallback = document.createElement('div');
           fallback.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#070913;color:#f8de93;font-family:Inter,sans-serif;padding:24px;text-align:center;z-index:99;';
-          fallback.textContent = 'WebGL could not be initialized on this device. Please ensure hardware acceleration is enabled.';
+          fallback.textContent = 'WebGL or 3D engine resources could not be initialized on this device. Please ensure hardware acceleration and network access are enabled.';
           document.body.appendChild(fallback);
         }
-      };
+      }
+
+      window.onload = bootArcaneSerpent;
+      if (document.readyState === 'complete') {
+        bootArcaneSerpent();
+      }
     })();
   </script>
 </body>
